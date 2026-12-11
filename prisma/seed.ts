@@ -1,5 +1,7 @@
 import { PrismaClient, type Role, type KycStatus, type DepositRuleType } from "@prisma/client";
 import { randomBytes } from "node:crypto";
+import { itemDepositPaise } from "../lib/domain/deposit";
+import { rentalDays } from "../lib/domain/pricing";
 
 const db = new PrismaClient();
 const paise = (rupees: number) => rupees * 100;
@@ -134,6 +136,8 @@ async function seedDemoBookings(houseId: string) {
   const old = await db.booking.findMany({ where: { code: { startsWith: "SEED-" } }, select: { id: true } });
   for (const b of old) {
     await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "bookingId" = ${b.id}::uuid`;
+    await db.deposit.deleteMany({ where: { bookingId: b.id } });
+    await db.payment.deleteMany({ where: { bookingId: b.id } });
     await db.bookingItem.deleteMany({ where: { bookingId: b.id } });
     await db.booking.delete({ where: { id: b.id } });
   }
@@ -150,12 +154,23 @@ async function seedDemoBookings(houseId: string) {
     { code: "SEED-6", who: 1, items: [5, 6], from: at(8), to: at(10), status: "APPROVED" as const },
   ];
   for (const p of plan) {
+    // Consistent with the real rules: deposits by item rule, rental quoted per day, and FUNDED or later means both were paid.
+    const chosen = p.items.map((i) => items[i]);
+    const lines = chosen.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise), lineStatus: "APPROVED" as const }));
+    const quote = lines.reduce((sum, l) => sum + l.dayRatePaise, 0) * rentalDays(p.from, p.to);
+    const deposit = lines.reduce((sum, l) => sum + l.depositPaise, 0);
+    const paid = p.status !== "APPROVED";
     const booking = await db.booking.create({
-      data: {
-        code: p.code, creatorId: creators[p.who].id, houseId, pickupAt: p.from, returnAt: p.to, status: p.status, fundingMode: "AGENCY",
-        items: { create: p.items.map((i) => ({ itemId: items[i].id, dayRatePaise: items[i].dayRateInrPaise, depositPaise: 0, lineStatus: "APPROVED" as const })) },
-      },
+      data: { code: p.code, creatorId: creators[p.who].id, houseId, pickupAt: p.from, returnAt: p.to, status: p.status, fundingMode: "AGENCY", quotePaise: quote, items: { create: lines } },
     });
+    if (paid) {
+      const now = new Date();
+      await db.payment.createMany({ data: [
+        { bookingId: booking.id, kind: "RENTAL", payer: "AGENCY", provider: "simulated", providerRef: `seed-${p.code}-rental`, groupRef: `seed-${p.code}-rental`, amountPaise: quote, status: "PAID", paidAt: now },
+        { bookingId: booking.id, kind: "DEPOSIT", payer: "CREATOR", provider: "simulated", providerRef: `seed-${p.code}-deposit`, groupRef: `seed-${p.code}-deposit`, amountPaise: deposit, status: "PAID", paidAt: now },
+      ] });
+      await db.deposit.create({ data: { bookingId: booking.id, heldPaise: deposit, status: "HELD" } });
+    }
     const end = new Date(p.to.getTime() + house.bufferHours * 3_600_000); // buffer after return only
     for (const i of p.items) {
       await db.$executeRaw`INSERT INTO "ItemReservation" (id, "itemId", "bookingId", period)

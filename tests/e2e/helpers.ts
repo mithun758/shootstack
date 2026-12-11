@@ -29,7 +29,7 @@ export async function makeCreator(kyc: "ACTIVE" | "PENDING" = "ACTIVE", label = 
   return { id: u.id, name };
 }
 
-export async function makeBooking(o: { creatorId: string; itemIds: string[]; status?: "DRAFT" | "PENDING_APPROVAL"; fromDays?: number; toDays?: number }) {
+export async function makeBooking(o: { creatorId: string; itemIds: string[]; status?: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "CANCELLED"; fromDays?: number; toDays?: number; mode?: "AGENCY" | "CREATOR"; quotePaise?: number; depositPaise?: number; payToken?: string }) {
   const houseId = await houseZero();
   const items = await db.item.findMany({ where: { id: { in: o.itemIds } } });
   const status = o.status ?? "DRAFT";
@@ -38,8 +38,10 @@ export async function makeBooking(o: { creatorId: string; itemIds: string[]; sta
   return db.booking.create({
     data: {
       code: `E2E-${Math.random().toString(36).slice(2, 7).toUpperCase()}`, creatorId: o.creatorId, houseId, briefId: brief.id, status,
-      ...(status === "PENDING_APPROVAL" ? { pickupAt: at(o.fromDays ?? 60), returnAt: at(o.toDays ?? 62), fundingMode: "AGENCY" as const } : {}),
-      items: { create: items.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: Math.round(i.valueInrPaise * 0.25 / 100) * 100 })) },
+      ...(status !== "DRAFT" ? { pickupAt: at(o.fromDays ?? 60), returnAt: at(o.toDays ?? 62), fundingMode: o.mode ?? ("AGENCY" as const) } : {}),
+      ...(status === "APPROVED" || status === "CANCELLED" ? { quotePaise: o.quotePaise ?? 900_000 } : {}),
+      ...(o.payToken ? { payToken: o.payToken } : {}),
+      items: { create: items.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: o.depositPaise ?? Math.round(i.valueInrPaise * 0.25 / 100) * 100, lineStatus: status === "APPROVED" || status === "CANCELLED" ? ("APPROVED" as const) : ("REQUESTED" as const) })) },
     },
     include: { items: true },
   });
@@ -52,6 +54,9 @@ export async function cleanup() {
   const bookings = await db.booking.findMany({ where: { creatorId: { in: ids } }, select: { id: true } });
   const bids = bookings.map((b) => b.id);
   await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "bookingId" = ANY(${bids}::uuid[])`;
+  await db.deposit.deleteMany({ where: { bookingId: { in: bids } } });
+  await db.payment.deleteMany({ where: { bookingId: { in: bids } } });
+  await db.webhookEvent.deleteMany({ where: { id: { startsWith: "evt_e2e" } } });
   await db.bookingItem.deleteMany({ where: { bookingId: { in: bids } } });
   await db.booking.deleteMany({ where: { id: { in: bids } } });
   await db.brief.deleteMany({ where: { creatorId: { in: ids } } });

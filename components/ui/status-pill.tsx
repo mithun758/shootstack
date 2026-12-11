@@ -28,6 +28,10 @@ export const STATUS: Record<string, { tone: Tone; label: string; icon: LucideIco
   CANCELLED: { tone: "slate", label: "Cancelled", icon: XCircle },
   UNDER_REVIEW: { tone: "amber", label: "Under review", icon: Clock },
   VERIFIED: { tone: "mint", label: "Verified", icon: CheckCircle2 },
+  AWAITING_PAYMENT: { tone: "amber", label: "Awaiting payment", icon: Clock },
+  FUNDED: { tone: "mint", label: "Funded", icon: CheckCircle2 },
+  PARTIALLY_DEDUCTED: { tone: "coral", label: "Partly deducted", icon: AlertTriangle },
+  FULLY_DEDUCTED: { tone: "coral", label: "Fully deducted", icon: AlertTriangle },
 };
 
 /** Colour never stands alone: every pill has an icon and a label. */

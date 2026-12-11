@@ -13,5 +13,5 @@ export default async function CreatorLayout({ children }: { children: React.Reac
       </div>
     </div>
   );
-  return <TopShell role="CREATOR" nav={[{ href: "/shoots", label: "Shoots" }]} banner={banner}>{children}</TopShell>;
+  return <TopShell role="CREATOR" nav={[{ href: "/shoots", label: "Shoots" }, { href: "/wallet", label: "Deposits" }]} banner={banner}>{children}</TopShell>;
 }

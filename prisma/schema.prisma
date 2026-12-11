@@ -70,6 +70,11 @@ enum LineStatus {
   REJECTED
 }
 
+enum Payer {
+  AGENCY
+  CREATOR
+}
+
 enum PaymentKind {
   RENTAL
   DEPOSIT
@@ -250,14 +255,25 @@ model ItemReservation {
 }
 
 model Payment {
-  id          String        @id @default(uuid()) @db.Uuid
-  bookingId   String        @db.Uuid
-  kind        PaymentKind
-  provider    String
-  providerRef String        @unique
-  amountPaise Int
-  status      PaymentStatus @default(CREATED)
-  booking     Booking       @relation(fields: [bookingId], references: [id])
+  id                String        @id @default(uuid()) @db.Uuid
+  bookingId         String        @db.Uuid
+  kind              PaymentKind
+  payer             Payer?
+  provider          String
+  /// Unique per row. For a payment link it is the link id; for an order it is "<orderId>:<kind>".
+  providerRef       String        @unique
+  /// The provider object (payment link or order) that one webhook settles. Several rows can share it.
+  groupRef          String?
+  shortUrl          String?
+  providerPaymentId String?
+  amountPaise       Int
+  status            PaymentStatus @default(CREATED)
+  paidAt            DateTime?     @db.Timestamptz
+  createdAt         DateTime      @default(now()) @db.Timestamptz
+  booking           Booking       @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+  @@index([groupRef])
 }
 
 model WebhookEvent {

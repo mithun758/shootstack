@@ -4,7 +4,8 @@ export function shootStatus(booking?: { status: string } | null): string {
   switch (booking.status) {
     case "DRAFT": return "KIT_READY";
     case "PENDING_APPROVAL": return "REQUESTED";
-    case "APPROVED": case "FUNDED": return "APPROVED";
+    case "APPROVED": return "AWAITING_PAYMENT";
+    case "FUNDED": return "FUNDED";
     case "REJECTED": return "REJECTED";
     case "CANCELLED": return "CANCELLED";
     default: return "OUT";

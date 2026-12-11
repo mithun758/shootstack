@@ -19,11 +19,13 @@ import { CATEGORY_LABEL } from "@/lib/validation/item";
 import { SHOOT_TYPE_LABEL } from "@/lib/validation/creator";
 import { cn } from "@/lib/utils";
 import { requestBookingAction, updateKitAction } from "@/app/(creator)/shoots/[id]/actions";
+import { FundingPanel, type FundingDTO } from "./funding-panel";
 
 export interface FlowLine { id: string; itemId: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; lineStatus: string }
 export interface FlowBooking {
   id: string; code: string; status: string; houseName: string; pickupLocation: string;
   pickupAt: string | null; returnAt: string | null; fundingMode: string | null; quotePaise: number | null; rejectionReason: string | null; lines: FlowLine[];
+  funding?: FundingDTO;
 }
 export interface FlowAddable { id: string; name: string; category: string; dayRatePaise: number; depositPaise: number }
 
@@ -238,13 +240,14 @@ function MobileTotal({ chosen, days }: { chosen: { id: string; name: string; day
 
 function RequestStatus({ booking }: { booking: FlowBooking }) {
   const approved = booking.lines.filter((l) => l.lineStatus === "APPROVED");
-  const partial = booking.status === "APPROVED" && approved.length > 0 && approved.length < booking.lines.length;
+  const partial = (booking.status === "APPROVED" || booking.status === "FUNDED") && approved.length > 0 && approved.length < booking.lines.length;
   const dayCount = booking.pickupAt && booking.returnAt ? rentalDays(new Date(booking.pickupAt), new Date(booking.returnAt)) : null;
   const rejected = booking.status === "REJECTED";
-  const lines = booking.lines.map((l) => ({ ...l, muted: rejected || (booking.status === "APPROVED" && l.lineStatus === "REJECTED") }));
+  const lines = booking.lines.map((l) => ({ ...l, muted: rejected || (booking.status !== "PENDING_APPROVAL" && l.lineStatus === "REJECTED") }));
   const message = {
     PENDING_APPROVAL: `${booking.houseName} is reviewing your request. We will let you know as soon as they decide.`,
     APPROVED: partial ? `${booking.houseName} approved part of your request, with a quote for those items.` : `${booking.houseName} approved your request. Your dates are held for you.`,
+    FUNDED: "Your booking is funded and your dates are locked.",
     REJECTED: `${booking.houseName} could not take this request.`,
     CANCELLED: "This request was cancelled.",
   }[booking.status] ?? "Your booking is in progress.";
@@ -257,8 +260,8 @@ function RequestStatus({ booking }: { booking: FlowBooking }) {
             <h2 className="font-heading text-lg font-semibold">{rejected ? "Request not approved" : booking.status === "PENDING_APPROVAL" ? "Request sent" : "Request update"}</h2>
             <p className="mt-1 text-ink-2">{message}</p>
             {rejected && booking.rejectionReason && <p className="mt-3 rounded-control bg-sunken px-3 py-2 text-sm"><span className="text-xs text-ink-2">Their note</span><br />{booking.rejectionReason}</p>}
-            {booking.status === "APPROVED" && <p className="mt-3 text-sm text-ink-2">Payment is the next step. We will let you know when it opens.</p>}
           </div>
+          {booking.funding && <FundingPanel bookingId={booking.id} houseName={booking.houseName} pickupLabel={booking.pickupAt ? IST.format(new Date(booking.pickupAt)) : null} funding={booking.funding} />}
           {booking.pickupAt && booking.returnAt && (
             <dl className="grid gap-4 rounded-card border border-line bg-surface p-5 sm:grid-cols-3 text-sm">
               <div><dt className="text-xs text-ink-2">Pickup</dt><dd>{IST.format(new Date(booking.pickupAt))}</dd></div>
@@ -270,12 +273,12 @@ function RequestStatus({ booking }: { booking: FlowBooking }) {
             {booking.lines.map((l) => (
               <li key={l.id} className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-3">
                 <span className="min-w-0"><span className="block truncate font-medium">{l.name}</span><span className="block font-mono text-xs text-ink-2">{l.serial}</span></span>
-                {booking.status === "APPROVED" && <StatusPill status={l.lineStatus === "APPROVED" ? "APPROVED" : "REJECTED"} />}
+                {(booking.status === "APPROVED" || booking.status === "FUNDED") && <StatusPill status={l.lineStatus === "APPROVED" ? "APPROVED" : "REJECTED"} />}
               </li>
             ))}
           </ul>
         </section>
-        <Summary days={dayCount} lines={lines} quotePaise={booking.status === "APPROVED" ? booking.quotePaise : undefined} className="lg:sticky lg:top-20 lg:self-start" />
+        <Summary days={dayCount} lines={lines} quotePaise={booking.status === "APPROVED" || booking.status === "FUNDED" ? booking.quotePaise : undefined} className="lg:sticky lg:top-20 lg:self-start" />
       </div>
     </>
   );

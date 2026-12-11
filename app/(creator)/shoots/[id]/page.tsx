@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/guards";
 import { getCreatorShoot, listAddableItems, unavailableDays } from "@/lib/db/bookings";
+import { getFundingState } from "@/lib/db/payments";
+import { appOrigin } from "@/lib/services/origin";
 import { bookingEligibility } from "@/lib/domain/eligibility";
 import { itemDepositPaise } from "@/lib/domain/deposit";
 import { addDays } from "@/lib/domain/time";
@@ -28,6 +30,18 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
       fundingMode: booking.fundingMode, quotePaise: booking.quotePaise, rejectionReason: booking.rejectionReason,
       lines: booking.items.map((l) => ({ id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus })),
     };
+    if (["APPROVED", "FUNDED", "PICKED_UP", "RETURNED_PENDING_INSPECTION", "INSPECTED", "SETTLED"].includes(booking.status)) {
+      const f = await getFundingState(user.id, booking.id);
+      if (f) {
+        const dep = f.booking.deposit;
+        flowBooking.funding = {
+          rows: f.required.map((r) => ({ kind: r.kind, payer: r.payer, amountPaise: r.amountPaise, paid: f.funding.paid.some((p) => p.kind === r.kind) })),
+          fullyFunded: f.funding.fullyFunded,
+          agencyUrl: f.hasAgencyLink ? `${await appOrigin()}/pay/${f.payToken}` : null,
+          deposit: dep ? { heldPaise: dep.heldPaise, deductedPaise: dep.deductedPaise, status: dep.status } : null,
+        };
+      }
+    }
     if (booking.status === "DRAFT") {
       const items = await listAddableItems(booking.houseId, booking.items.map((l) => l.itemId));
       addable = items.map((i) => ({ id: i.id, name: i.name, category: i.category, dayRatePaise: i.dayRateInrPaise, depositPaise: dep(i) }));

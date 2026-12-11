@@ -32,7 +32,7 @@ export function BookingStepper({ steps, current, orientation = "horizontal" }: {
 }
 
 /** held / deducted split ring. Mint = returned or held safely, Coral = deducted. */
-export function DepositRing({ heldPaise, deductedPaise = 0, totalPaise, size = 132 }: { heldPaise: number; deductedPaise?: number; totalPaise: number; size?: number }) {
+export function DepositRing({ heldPaise, deductedPaise = 0, totalPaise, size = 132, tone = "mint", caption = "held" }: { heldPaise: number; deductedPaise?: number; totalPaise: number; size?: number; tone?: "mint" | "amber"; caption?: string }) {
   const r = 44, c = 2 * Math.PI * r;
   const keep = totalPaise ? (totalPaise - deductedPaise) / totalPaise : 0;
   const cut = totalPaise ? deductedPaise / totalPaise : 0;
@@ -41,7 +41,7 @@ export function DepositRing({ heldPaise, deductedPaise = 0, totalPaise, size = 1
       <div className="relative" style={{ width: size, height: size }}>
         <svg viewBox="0 0 100 100" className="size-full -rotate-90">
           <circle cx="50" cy="50" r={r} fill="none" stroke="var(--border-subtle)" strokeWidth="8" />
-          <motion.circle cx="50" cy="50" r={r} fill="none" stroke="var(--mint)" strokeWidth="8" strokeLinecap="round"
+          <motion.circle cx="50" cy="50" r={r} fill="none" stroke={`var(--${tone})`} strokeWidth="8" strokeLinecap="round"
             strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - keep) }}
             transition={{ duration: duration.ring, ease: ease.standard }} />
           {cut > 0 && (
@@ -50,8 +50,8 @@ export function DepositRing({ heldPaise, deductedPaise = 0, totalPaise, size = 1
           )}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <Odometer paise={heldPaise} className="text-base font-semibold" />
-          <span className="text-xs text-ink-2">held</span>
+          <Odometer paise={heldPaise} className={size < 110 ? "text-[13px] font-semibold" : "text-base font-semibold"} />
+          <span className="text-xs text-ink-2">{caption}</span>
         </div>
       </div>
     </figure>

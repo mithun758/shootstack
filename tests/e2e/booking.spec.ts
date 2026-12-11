@@ -6,7 +6,9 @@ const SHOTS = "screenshots/milestone-3";
 const shot = async (page: import("@playwright/test").Page, name: string) => {
   const overlay = /drawer|modal/.test(name);
   if (overlay) await page.waitForTimeout(700); // let the slide or fade finish so the capture is the settled state
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: !overlay });
+  // The second half of this journey is the payments milestone.
+  const dir = /^(funding-panel|pay-page|funded|creator-deposits|house-deposits)/.test(name) ? "screenshots/milestone-4" : SHOTS;
+  await page.screenshot({ path: `${dir}/${name}.png`, fullPage: !overlay });
 };
 /** Pages with a fixed bottom bar are captured at viewport size, at the top and scrolled to the end, as a person would see them. */
 async function shotViewport(page: import("@playwright/test").Page, name: string) {
@@ -17,7 +19,7 @@ async function shotViewport(page: import("@playwright/test").Page, name: string)
   await page.screenshot({ path: `${SHOTS}/${name}-end.png` });
 }
 
-test.beforeAll(async () => { fs.mkdirSync(SHOTS, { recursive: true }); await cleanup(); });
+test.beforeAll(async () => { fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync("screenshots/milestone-4", { recursive: true }); await cleanup(); });
 test.afterEach(async () => { await cleanup(); });
 test.afterAll(async () => { await db.$disconnect(); });
 
@@ -115,7 +117,7 @@ test("acceptance 1: sign up as PENDING, cannot book, ops activates, creator can 
 });
 
 test("brief to approved booking: brief, ops kit, edit cart, dates and funding, house approves with A", async ({ page, browser }) => {
-  test.setTimeout(540_000);
+  test.setTimeout(900_000);
   const creator = await makeCreator("ACTIVE", "Journey");
 
   // 1 · Brief
@@ -238,6 +240,103 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   await page.goto(shootUrl);
   await expect(page.getByText("approved your request")).toBeVisible();
   await shot(page, "request-approved-1440");
+
+  // ───── Acceptance 3, second half: the agency pays through the link, the creator pays the deposit, the booking is FUNDED ─────
+  const rentalPaise = rental; // approved quote
+  const depositPaise = deposit(items);
+  await expect(page.getByRole("heading", { name: "Fund your shoot" })).toBeVisible();
+  await expect(page.getByText("Paid by your agency", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid by you, refunded after return", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Pay deposit ${inr(depositPaise)}` })).toBeVisible(); // the creator is asked for the deposit only
+  await expect(page.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Send to my agency" }).click();
+  await expect(page.getByLabel("Payment link for your agency")).toBeVisible();
+  const payUrl = await page.getByLabel("Payment link for your agency").inputValue();
+  expect(payUrl).toMatch(/\/pay\/[A-Za-z0-9_-]{32}$/);
+  await expect(page.getByRole("link", { name: /Preview what your agency sees/ })).toHaveAttribute("href", payUrl);
+  await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+  await expect(page.getByRole("link", { name: "Email" })).toHaveAttribute("href", /^mailto:/);
+  await shot(page, "funding-panel-1440");
+  await page.setViewportSize({ width: 360, height: 740 }); await shot(page, "funding-panel-360"); await noOverflow(page, "funding 360");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await seriousAxe(page)).toEqual([]);
+  expect(await db.payment.findMany({ where: { bookingId: booking.id } })).toHaveLength(1);
+
+  // the agency: no login, one primary button
+  const agencyCtx = await browser.newContext();
+  const agency = await agencyCtx.newPage();
+  await agency.goto(payUrl);
+  await expect(agency.getByRole("heading", { name: `Fund ${creator.name}'s shoot` })).toBeVisible();
+  for (const l of items.slice(0, 2)) await expect(agency.getByText(booking.items.find((x) => x.id === l.id)!.item.name).first()).toBeVisible();
+  await expect(agency.getByLabel(inr(rentalPaise), { exact: true })).toBeVisible();
+  await expect(agency.getByText("The security deposit is paid separately")).toBeVisible();
+  await expect(agency.getByRole("button", { name: "Fund shoot" })).toHaveCount(1);
+  for (const phrase of ["+91", "Date of birth", "ID document"]) await expect(agency.getByText(phrase)).toHaveCount(0); // nothing private about the creator
+  for (const [n, w, h] of sizes) { await agency.setViewportSize({ width: w, height: h }); await shot(agency, `pay-page-${n}`); await noOverflow(agency, `pay ${n}`); }
+  await agency.setViewportSize({ width: 1440, height: 900 });
+  expect(await seriousAxe(agency)).toEqual([]);
+  await agency.getByRole("button", { name: "Fund shoot" }).click();
+  await agency.waitForURL(/\/pay\/simulate\/sim_plink_/);
+  await expect(agency.getByText("Test mode. This page stands in for the payment provider")).toBeVisible();
+  await agency.getByRole("button", { name: `Pay ${inr(rentalPaise)} (test)` }).click();
+  await agency.waitForURL(/\/pay\/[A-Za-z0-9_-]{32}\?paid=1$/);
+  await expect(agency.getByRole("heading", { name: "This shoot is funded" })).toBeVisible();
+  await expect(agency.getByText("Thank you. Your payment has been received.")).toBeVisible();
+  await expect(agency.getByRole("button", { name: "Fund shoot" })).toHaveCount(0);
+  await shot(agency, "pay-page-paid-1440");
+  expect(await seriousAxe(agency)).toEqual([]);
+  await agencyCtx.close();
+
+  // rental is paid but the booking waits for the deposit
+  expect((await db.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe("APPROVED");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Fund your shoot" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to my agency" })).toHaveCount(0);
+
+  // the creator pays the deposit
+  await page.getByRole("button", { name: `Pay deposit ${inr(depositPaise)}` }).click();
+  const testDialog = page.getByRole("dialog");
+  await expect(testDialog.getByText("Razorpay is not connected here")).toBeVisible();
+  await expect(testDialog.getByText(inr(depositPaise))).toBeVisible();
+  await testDialog.getByRole("button", { name: "Pay (test)" }).click();
+  await expect(page.getByText("Test payment received")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Funded" })).toBeVisible();
+  await expect(page.getByText("Everything is paid.")).toBeVisible();
+  await expect(page.getByText("Deposit held safely")).toBeVisible();
+  await shot(page, "funded-1440");
+  await page.setViewportSize({ width: 360, height: 740 }); await shot(page, "funded-360"); await noOverflow(page, "funded 360");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await seriousAxe(page)).toEqual([]);
+
+  // the database agrees: both PAID, deposit HELD, booking FUNDED, with a system audit entry
+  const funded = await db.booking.findUniqueOrThrow({ where: { id: booking.id }, include: { payments: true, deposit: true } });
+  expect(funded.status).toBe("FUNDED");
+  expect(funded.payments.map((p) => `${p.kind}:${p.payer}:${p.status}:${p.amountPaise}`).sort()).toEqual([`DEPOSIT:CREATOR:PAID:${depositPaise}`, `RENTAL:AGENCY:PAID:${rentalPaise}`]);
+  expect(funded.deposit).toMatchObject({ heldPaise: depositPaise, deductedPaise: 0, refundedPaise: 0, status: "HELD" });
+  expect(await db.auditLog.count({ where: { entityId: booking.id, action: "booking.fund", actorId: null } })).toBe(1);
+
+  // and it shows up on both deposit screens
+  await page.goto("/wallet");
+  await expect(page.getByText("Held for you right now")).toBeVisible();
+  await expect(page.getByText("Held", { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(1200);
+  for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(400); await shot(page, `creator-deposits-${n}`); await noOverflow(page, `creator deposits ${n}`); }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await seriousAxe(page)).toEqual([]);
+  const ledgerCtx = await browser.newContext();
+  const ledger = await ledgerCtx.newPage();
+  await signInAs(ledger, "HOUSE_ADMIN");
+  await ledger.goto("/deposits");
+  const ledgerRow = ledger.getByRole("row").filter({ hasText: creator.name });
+  await expect(ledgerRow).toBeVisible();
+  await expect(ledgerRow.getByText("Held")).toBeVisible();
+  await expect(ledgerRow.getByText(inr(depositPaise))).toBeVisible();
+  await expect(ledger.getByText("never counted as your income")).toBeVisible();
+  await ledger.waitForTimeout(1200);
+  for (const [n, w, h] of sizes) { await ledger.setViewportSize({ width: w, height: h }); await ledger.waitForTimeout(400); await shot(ledger, `house-deposits-${n}`); await noOverflow(ledger, `house deposits ${n}`); }
+  await ledger.setViewportSize({ width: 1440, height: 900 });
+  expect(await seriousAxe(ledger)).toEqual([]);
+  await ledgerCtx.close();
 });
 
 test("acceptance 2 in the browser: the second approval fails cleanly and stays actionable", async ({ browser }) => {
