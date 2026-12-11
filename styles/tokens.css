@@ -1,0 +1,77 @@
+/* Design tokens. The only place hex values live. */
+:root,
+[data-theme="dark"] {
+  --bg-base: #0d0e11;
+  --bg-surface: #15171c;
+  --bg-elevated: #1c1f26;
+  --bg-sunken: #0a0b0d;
+  --border-subtle: #252932;
+  --border-strong: #343947;
+  --text-primary: #f2f3f5;
+  --text-secondary: #a3a8b3;
+  --text-tertiary: #6b7280;
+
+  --primary: #4a5bf0;
+  --primary-hover: #5c6cf5;
+  --primary-pressed: #3c4bd6;
+  --primary-soft: color-mix(in srgb, #4a5bf0 14%, transparent);
+  --on-primary: #ffffff;
+
+  --mint: #2bd9a6;
+  --amber: #f5b544;
+  --coral: #ff6b6b;
+  --sky: #5ac8fa;
+  --slate: #8a93a6;
+
+  --highlight: rgb(255 255 255 / 0.06);
+  --shadow-elevated: 0 8px 24px rgb(0 0 0 / 0.35);
+  --scrim: rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg-base: #f6f7f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-sunken: #eceef2;
+  --border-subtle: #e1e4ea;
+  --border-strong: #b9bfcb;
+  --text-primary: #14161a;
+  --text-secondary: #464c59;
+  --text-tertiary: #646b79;
+
+  --primary: #4a5bf0;
+  --primary-hover: #3c4bd6;
+  --primary-pressed: #3140bd;
+  --primary-soft: color-mix(in srgb, #4a5bf0 12%, transparent);
+  --on-primary: #ffffff;
+
+  /* Darker status inks so text and icons pass AA on light surfaces. */
+  --mint: #0a7d5c;
+  --amber: #8f5f00;
+  --coral: #c93232;
+  --sky: #0d6d9c;
+  --slate: #566074;
+
+  --highlight: rgb(255 255 255 / 0.9);
+  --shadow-elevated: 0 8px 24px rgb(20 22 26 / 0.12);
+  --scrim: rgb(20 22 26 / 0.45);
+  color-scheme: light;
+}
+
+:root {
+  --radius-chip: 6px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-modal: 24px;
+
+  --dur-instant: 80ms;
+  --dur-quick: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 360ms;
+  --dur-cinematic: 700ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--primary);
+}
