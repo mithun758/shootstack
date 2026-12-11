@@ -201,8 +201,8 @@ model Booking {
   creatorId       String         @db.Uuid
   houseId         String         @db.Uuid
   briefId         String?        @db.Uuid
-  pickupAt        DateTime       @db.Timestamptz
-  returnAt        DateTime       @db.Timestamptz
+  pickupAt        DateTime?      @db.Timestamptz
+  returnAt        DateTime?      @db.Timestamptz
   status          BookingStatus  @default(DRAFT)
   fundingMode     FundingMode?
   quotePaise      Int?
