@@ -2,6 +2,7 @@ import { PrismaClient, type Role, type KycStatus, type DepositRuleType } from "@
 import { randomBytes } from "node:crypto";
 import { itemDepositPaise } from "../lib/domain/deposit";
 import { rentalDays } from "../lib/domain/pricing";
+import { bookingLateFeePaise } from "../lib/domain/lateFees";
 
 const db = new PrismaClient();
 const paise = (rupees: number) => rupees * 100;
@@ -131,11 +132,13 @@ async function seedDemoBookings(houseId: string) {
   const house = await db.rentalHouse.findUniqueOrThrow({ where: { id: houseId } });
   const items = await db.item.findMany({ where: { houseId }, orderBy: { serial: "asc" } });
   const creators = await db.user.findMany({ where: { role: "CREATOR", creator: { kycStatus: "ACTIVE" } }, orderBy: { phone: "asc" } });
-  if (items.length < 8 || creators.length < 2) return;
+  if (items.length < 10 || creators.length < 2) return;
 
   const old = await db.booking.findMany({ where: { code: { startsWith: "SEED-" } }, select: { id: true } });
   for (const b of old) {
     await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "bookingId" = ${b.id}::uuid`;
+    await db.damageConcern.deleteMany({ where: { bookingId: b.id } });
+    await db.handover.deleteMany({ where: { bookingItem: { bookingId: b.id } } });
     await db.deposit.deleteMany({ where: { bookingId: b.id } });
     await db.payment.deleteMany({ where: { bookingId: b.id } });
     await db.bookingItem.deleteMany({ where: { bookingId: b.id } });
@@ -152,6 +155,9 @@ async function seedDemoBookings(houseId: string) {
     { code: "SEED-4", who: 1, items: [2], from: at(6, -1), to: at(9, -1), status: "APPROVED" as const },
     { code: "SEED-5", who: 0, items: [3], from: at(2, 1), to: at(4, 1), status: "FUNDED" as const },
     { code: "SEED-6", who: 1, items: [5, 6], from: at(8), to: at(10), status: "APPROVED" as const },
+    // To try Scan Mode: one funded booking whose pickup is today, and one that is out and past its return time.
+    { code: "SEED-7", who: 0, items: [8], from: at(0, 0.5), to: at(2), status: "FUNDED" as const },
+    { code: "SEED-8", who: 1, items: [9], from: at(-4), to: at(-1, 3), status: "PICKED_UP" as const },
   ];
   for (const p of plan) {
     // Consistent with the real rules: deposits by item rule, rental quoted per day, and FUNDED or later means both were paid.
@@ -159,7 +165,7 @@ async function seedDemoBookings(houseId: string) {
     const lines = chosen.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise), lineStatus: "APPROVED" as const }));
     const quote = lines.reduce((sum, l) => sum + l.dayRatePaise, 0) * rentalDays(p.from, p.to);
     const deposit = lines.reduce((sum, l) => sum + l.depositPaise, 0);
-    const paid = p.status !== "APPROVED";
+    const paid = p.status !== "APPROVED"; // FUNDED or later means both payments were made
     const booking = await db.booking.create({
       data: { code: p.code, creatorId: creators[p.who].id, houseId, pickupAt: p.from, returnAt: p.to, status: p.status, fundingMode: "AGENCY", quotePaise: quote, items: { create: lines } },
     });
@@ -167,9 +173,24 @@ async function seedDemoBookings(houseId: string) {
       const now = new Date();
       await db.payment.createMany({ data: [
         { bookingId: booking.id, kind: "RENTAL", payer: "AGENCY", provider: "simulated", providerRef: `seed-${p.code}-rental`, groupRef: `seed-${p.code}-rental`, amountPaise: quote, status: "PAID", paidAt: now },
-        { bookingId: booking.id, kind: "DEPOSIT", payer: "CREATOR", provider: "simulated", providerRef: `seed-${p.code}-deposit`, groupRef: `seed-${p.code}-deposit`, amountPaise: deposit, status: "PAID", paidAt: now },
+        { bookingId: booking.id, kind: "DEPOSIT", payer: "CREATOR", provider: "simulated", providerRef: `seed-${p.code}-deposit`, groupRef: `seed-${p.code}-deposit`, providerPaymentId: `pay_seed_${p.code}`, amountPaise: deposit, status: "PAID", paidAt: now },
       ] });
       await db.deposit.create({ data: { bookingId: booking.id, heldPaise: deposit, status: "HELD" } });
+    }
+    if (p.status === "PICKED_UP") {
+      if (p.to < new Date()) {
+        // Past its return time with everything still out: flagged, with the running late fee the job would have worked out.
+        const fee = bookingLateFeePaise(lines.map((l) => ({ dayRatePaise: l.dayRatePaise, returnedAt: null })), { returnAt: p.to, now: new Date(), pct: house.lateFeePerDayPct, graceMinutes: house.lateGraceMinutes });
+        await db.booking.update({ where: { id: booking.id }, data: { overdue: true, lateFeePaise: fee } });
+      }
+      for (const l of await db.bookingItem.findMany({ where: { bookingId: booking.id }, include: { item: true } })) {
+        const checklist = Object.fromEntries(l.item.components.map((c) => [c, "present"]));
+        const scannedBy = (await db.user.findFirstOrThrow({ where: { role: "WAREHOUSE", houseId } })).id;
+        const h = await db.handover.create({ data: { bookingItemId: l.id, type: "PICKUP", scannedBy, scannedAt: p.from, checklist, photoPaths: [], condition: "OK", notes: null } });
+        // The passport is append-only, so a re-seed must not add the same entry twice.
+        const exists = await db.passportEntry.findFirst({ where: { itemId: l.itemId, kind: "HANDOVER", AND: [{ payload: { path: ["bookingCode"], equals: p.code } }, { payload: { path: ["phase"], equals: "PICKUP" } }] } });
+        if (!exists) await db.passportEntry.create({ data: { itemId: l.itemId, bookingId: booking.id, kind: "HANDOVER", payload: { handoverId: h.id, phase: "PICKUP", bookingCode: p.code, renterName: "Demo renter", condition: "OK", notes: null, components: l.item.components.length, missing: [], photoPaths: [], at: p.from.toISOString() } } });
+      }
     }
     const end = new Date(p.to.getTime() + house.bufferHours * 3_600_000); // buffer after return only
     for (const i of p.items) {

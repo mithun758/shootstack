@@ -288,6 +288,8 @@ model Deposit {
   heldPaise     Int
   deductedPaise Int           @default(0)
   refundedPaise Int           @default(0)
+  refundRef     String?
+  settledAt     DateTime?     @db.Timestamptz
   status        DepositStatus @default(HELD)
   booking       Booking       @relation(fields: [bookingId], references: [id])
 }
@@ -325,6 +327,10 @@ model DamageConcern {
   lines           Json
   status          ConcernStatus @default(OPEN)
   creatorResponse Json?
+  /// What was finally taken, line by line, when the admin settled. Each amount is at most the raised amount.
+  finalLines      Json?
+  raisedBy        String?       @db.Uuid
+  createdAt       DateTime      @default(now()) @db.Timestamptz
   settledAt       DateTime?     @db.Timestamptz
   booking         Booking       @relation(fields: [bookingId], references: [id])
 }

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Inbox, LayoutDashboard, Package, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, Inbox, LayoutDashboard, Package, PackageCheck, ScrollText, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
@@ -9,6 +9,8 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/catalogue", label: "Catalogue", icon: Package },
+  { href: "/concerns", label: "Returns", icon: PackageCheck },
+  { href: "/passports", label: "Passports", icon: ScrollText },
   { href: "/deposits", label: "Deposits", icon: Wallet },
 ];
 

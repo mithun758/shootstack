@@ -8,6 +8,8 @@ export function shootStatus(booking?: { status: string } | null): string {
     case "FUNDED": return "FUNDED";
     case "REJECTED": return "REJECTED";
     case "CANCELLED": return "CANCELLED";
+    case "RETURNED_PENDING_INSPECTION": case "INSPECTED": return "INSPECTING";
+    case "SETTLED": return "SETTLED";
     default: return "OUT";
   }
 }

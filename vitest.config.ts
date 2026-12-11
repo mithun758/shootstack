@@ -9,7 +9,9 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     environment: "node",
-    testTimeout: 30_000,
+    // Several tests walk a whole booking against the hosted database (~700 ms a query), so they need room.
+    testTimeout: 240_000,
+    hookTimeout: 120_000,
   },
   resolve: { alias: { "@": path.resolve(__dirname) } },
 });

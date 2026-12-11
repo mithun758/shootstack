@@ -47,13 +47,41 @@ export async function makeBooking(o: { creatorId: string; itemIds: string[]; sta
   });
 }
 
+/** Test items and everything hanging off them. The passport is append-only, so the guard is lifted for exactly this clean-up. */
+async function purgeTestItems() {
+  const items = await db.item.findMany({ where: { name: { startsWith: "E2E " } }, select: { id: true } });
+  if (items.length === 0) return;
+  const ids = items.map((i) => i.id);
+  const lines = (await db.bookingItem.findMany({ where: { itemId: { in: ids } }, select: { id: true, bookingId: true } }));
+  await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "itemId" = ANY(${ids}::uuid[])`;
+  await db.handover.deleteMany({ where: { bookingItemId: { in: lines.map((l) => l.id) } } });
+  await db.$executeRaw`ALTER TABLE "PassportEntry" DISABLE TRIGGER passport_append_only`;
+  try { await db.passportEntry.deleteMany({ where: { itemId: { in: ids } } }); } finally { await db.$executeRaw`ALTER TABLE "PassportEntry" ENABLE TRIGGER passport_append_only`; }
+  await db.bookingItem.deleteMany({ where: { id: { in: lines.map((l) => l.id) } } });
+  await db.item.deleteMany({ where: { id: { in: ids } } });
+}
+
+/** Removes every stored photo under a folder, however deep. */
+async function removePrefix(bucket: string, prefix: string) {
+  const s = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const { data } = await s.storage.from(bucket).list(prefix, { limit: 100 });
+  const files: string[] = [];
+  for (const e of data ?? []) { if (e.id) files.push(`${prefix}/${e.name}`); else await removePrefix(bucket, `${prefix}/${e.name}`); }
+  if (files.length) await s.storage.from(bucket).remove(files);
+}
+
 export async function cleanup() {
   const creators = await db.creatorProfile.findMany({ where: { name: { startsWith: "E2E " } }, select: { userId: true } });
   const ids = creators.map((c) => c.userId);
-  if (ids.length === 0) return;
+  if (ids.length === 0) { await purgeTestItems(); return; }
   const bookings = await db.booking.findMany({ where: { creatorId: { in: ids } }, select: { id: true } });
   const bids = bookings.map((b) => b.id);
+  const houseId = await houseZero();
+  for (const id of bids) await removePrefix("condition-photos", `houses/${houseId}/bookings/${id}`);
   await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "bookingId" = ANY(${bids}::uuid[])`;
+  await db.damageConcern.deleteMany({ where: { bookingId: { in: bids } } });
+  await db.notification.deleteMany({ where: { userId: { in: ids } } });
+  await db.handover.deleteMany({ where: { bookingItem: { bookingId: { in: bids } } } });
   await db.deposit.deleteMany({ where: { bookingId: { in: bids } } });
   await db.payment.deleteMany({ where: { bookingId: { in: bids } } });
   await db.webhookEvent.deleteMany({ where: { id: { startsWith: "evt_e2e" } } });
@@ -62,6 +90,7 @@ export async function cleanup() {
   await db.brief.deleteMany({ where: { creatorId: { in: ids } } });
   await db.creatorProfile.deleteMany({ where: { userId: { in: ids } } });
   await db.user.deleteMany({ where: { id: { in: ids } } });
+  await purgeTestItems();
   // Uploaded IDs and briefs
   const s = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
   for (const bucket of ["id-documents", "briefs"]) for (const id of ids) {
@@ -82,6 +111,7 @@ export async function noOverflow(page: Page, label: string) {
 }
 
 export async function seriousAxe(page: Page) {
+  await page.waitForTimeout(450); // let any fade or slide finish: a half-transparent button is not what a person sees
   const r = await new AxeBuilder({ page }).analyze();
   const bad = r.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} [${(n.any[0]?.data && JSON.stringify(n.any[0].data).slice(0, 160)) ?? n.failureSummary?.slice(0, 120)}]`).join(" | ")}`);
   if (bad.length) console.log("AXE", page.url(), bad.join("\n"));
@@ -96,3 +126,46 @@ export async function clickDate(page: Page, d: Date) {
   for (let i = 0; i < 14 && (await page.locator("[aria-live=polite]", { hasText: /^[A-Z][a-z]+ \d{4}$/ }).first().textContent()) !== heading; i++) await page.getByRole("button", { name: "Next month" }).click();
   await page.getByRole("button", { name: `${d.getDate()} ${MONTHS[d.getMonth()]}`, exact: true }).click();
 }
+
+
+/** Items just for a test, in the first house, with a code the scanner can read. */
+export async function makeTestItems(n: number, category: "CAMERA" | "LENS" | "LIGHTING" = "LENS") {
+  const houseId = await houseZero();
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const tag = Math.random().toString(36).slice(2, 7).toUpperCase();
+    out.push(await db.item.create({ data: { houseId, name: `E2E Kit ${tag}`, category, serial: `E2E-${tag}`, valueInrPaise: 10_000_000, dayRateInrPaise: 400_000, depositRuleType: "FIXED", depositRuleAmount: 1_250_000, components: ["Body", "Battery"], photos: [], qrCode: `E2EQR-${tag}` } }));
+  }
+  return out;
+}
+
+/** A funded booking with its deposit held. Optionally already out, with a pickup handover on record. */
+export async function makeFunded(o: { creatorId: string; itemIds: string[]; status?: "FUNDED" | "PICKED_UP"; returnInHours?: number }) {
+  const houseId = await houseZero();
+  const items = await db.item.findMany({ where: { id: { in: o.itemIds } } });
+  const now = new Date();
+  const pickupAt = now; // the pickup rule is "today in India", and right now is always today
+  const returnAt = o.returnInHours !== undefined ? new Date(Date.now() + o.returnInHours * 3_600_000) : new Date(now.getTime() + 2 * 86_400_000);
+  const status = o.status ?? "FUNDED";
+  const brief = await db.brief.create({ data: { creatorId: o.creatorId, shootType: "product", status: "KIT_SENT" } }); // the creator reaches a shoot through its brief
+  const b = await db.booking.create({
+    data: {
+      code: `E2E-${Math.random().toString(36).slice(2, 7).toUpperCase()}`, creatorId: o.creatorId, houseId, briefId: brief.id, status, fundingMode: "AGENCY", quotePaise: 1_000_000, pickupAt, returnAt,
+      items: { create: items.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: 1_250_000, lineStatus: "APPROVED" as const })) },
+    },
+    include: { items: true },
+  });
+  const dep = items.length * 1_250_000;
+  await db.payment.createMany({ data: [
+    { bookingId: b.id, kind: "RENTAL", payer: "AGENCY", provider: "simulated", providerRef: `${b.code}-r`, groupRef: `${b.code}-r`, amountPaise: 1_000_000, status: "PAID", paidAt: new Date() },
+    { bookingId: b.id, kind: "DEPOSIT", payer: "CREATOR", provider: "simulated", providerRef: `${b.code}-d`, groupRef: `${b.code}-d`, providerPaymentId: `pay_${b.code}`, amountPaise: dep, status: "PAID", paidAt: new Date() },
+  ] });
+  await db.deposit.create({ data: { bookingId: b.id, heldPaise: dep, status: "HELD" } });
+  if (status === "PICKED_UP") {
+    const staff = await db.user.findFirstOrThrow({ where: { role: "WAREHOUSE", houseId } });
+    for (const l of b.items) await db.handover.create({ data: { bookingItemId: l.id, type: "PICKUP", scannedBy: staff.id, checklist: { Body: "present", Battery: "present" }, photoPaths: [], condition: "OK" } });
+  }
+  return { ...b, items };
+}
+
+export const pngFile = (name = "photo.png") => ({ name, mimeType: "image/png", buffer: PNG });
