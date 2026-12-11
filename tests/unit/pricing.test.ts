@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bookingWindow, kitSummary, lineRentalPaise, rentalDays } from "@/lib/domain/pricing";
 import { suggestKit } from "@/lib/domain/kit";
 import { bookingEligibility } from "@/lib/domain/eligibility";
+import { relativeWithClock } from "@/lib/domain/time";
 
 const now = new Date("2026-12-11T06:00:00Z"); // 11 Dec, 11:30 am IST
 
@@ -81,5 +82,19 @@ describe("bookingEligibility", () => {
   it("explains without blaming", () => {
     const r = bookingEligibility("PENDING");
     expect(!r.ok && r.message).toBe("Your account is under review. You can book once we have checked your ID.");
+  });
+});
+
+describe("relativeWithClock", () => {
+  const t = new Date("2026-12-11T12:30:00Z"); // 6:00 pm IST
+  it("reads the future as In and the past as ago", () => {
+    expect(relativeWithClock(t, new Date("2026-12-11T08:30:00Z"))).toBe("In 4h · 6:00 pm");
+    expect(relativeWithClock(t, new Date("2026-12-11T15:30:00Z"))).toBe("3h ago · 6:00 pm");
+    expect(relativeWithClock(t, new Date("2026-12-09T12:30:00Z"))).toBe("In 2d · 6:00 pm");
+    expect(relativeWithClock(t, new Date("2026-12-11T12:00:00Z"))).toBe("In 30m · 6:00 pm");
+  });
+  it("calls anything under a minute just now, in either direction", () => {
+    expect(relativeWithClock(t, new Date(t.getTime() - 20_000))).toBe("Just now · 6:00 pm");
+    expect(relativeWithClock(t, new Date(t.getTime() + 20_000))).toBe("Just now · 6:00 pm");
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { submitWith } from "@/lib/ui/submit";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -56,7 +57,7 @@ export function ItemDrawer({ open, onOpenChange, item, photoUrls, onCreated, onO
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} title={item ? "Edit item" : createdId ? "Item added" : "Add item"} description="Details appear on the booking and on the QR label.">
-      <form action={action} onInput={markTouched} onChange={markTouched} className="space-y-4" noValidate>
+      <form onSubmit={submitWith(action)} onInput={markTouched} onChange={markTouched} className="space-y-4" noValidate>
         <input type="hidden" name="itemId" value={itemId ?? ""} />
         {state && !state.ok && state.message && <p role="alert" className="rounded-control border border-coral px-3 py-2 text-sm text-coral">{state.message}</p>}
         <Input name="name" label="Name" defaultValue={item?.name} error={errors.name} autoComplete="off" />

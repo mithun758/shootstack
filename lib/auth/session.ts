@@ -55,3 +55,8 @@ export async function getSession() {
 }
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>;
+
+/** Sets the session cookie. Used by dev sign-in and sign-up; a real OTP check will sit in front of it later. */
+export async function startSession(userId: string) {
+  (await cookies()).set(SESSION_COOKIE, encodeSession(userId), { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 12 });
+}

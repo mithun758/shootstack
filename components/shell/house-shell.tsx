@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, LayoutDashboard, Package, type LucideIcon } from "lucide-react";
+import { CalendarDays, Inbox, LayoutDashboard, Package, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/today", label: "Today", icon: LayoutDashboard },
+  { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/catalogue", label: "Catalogue", icon: Package },
 ];
@@ -29,7 +30,7 @@ export function HouseShell({ houseName, signOut, children }: { houseName: string
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
                 className={cn("flex min-h-11 items-center gap-3 whitespace-nowrap rounded-control px-3 text-sm font-medium transition-colors",
                   active ? "bg-iris-soft text-ink" : "text-ink-2 hover:bg-elevated hover:text-ink")}>
-                <Icon size={20} strokeWidth={1.5} aria-hidden className={active ? "text-iris" : undefined} />{label}
+                <Icon size={20} strokeWidth={1.5} aria-hidden className={active ? "text-iris-text" : undefined} />{label}
               </Link>
             );
           })}

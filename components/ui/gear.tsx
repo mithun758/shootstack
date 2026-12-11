@@ -42,7 +42,7 @@ export function PassportCard({ name, serial, entries, onPair }: { name: string; 
           <div><p className="text-xs uppercase tracking-wide text-ink-2">Gear Passport</p><p className="mt-2 font-heading text-xl font-semibold">{name}</p></div>
           <div className="flex items-end justify-between">
             <span className="font-mono text-sm text-ink-2">{serial}</span>
-            <button type="button" tabIndex={flipped ? -1 : 0} onClick={() => setFlipped(true)} className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-iris hover:bg-iris-soft"><RotateCw size={16} strokeWidth={1.5} aria-hidden />View history</button>
+            <button type="button" tabIndex={flipped ? -1 : 0} onClick={() => setFlipped(true)} className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-iris-text hover:bg-iris-soft"><RotateCw size={16} strokeWidth={1.5} aria-hidden />View history</button>
           </div>
         </div>
         <div className="absolute inset-0 flex flex-col rounded-modal border border-line bg-surface p-5 shadow-elevated [backface-visibility:hidden] [transform:rotateY(180deg)]" aria-hidden={!flipped}>

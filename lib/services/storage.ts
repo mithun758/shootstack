@@ -2,7 +2,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /** All buckets are private. Files are only ever served through short-lived signed URLs. */
-export const BUCKETS = { itemPhotos: "item-photos", idDocuments: "id-documents", conditionPhotos: "condition-photos" } as const;
+export const BUCKETS = { itemPhotos: "item-photos", idDocuments: "id-documents", conditionPhotos: "condition-photos", briefs: "briefs" } as const;
 export type Bucket = (typeof BUCKETS)[keyof typeof BUCKETS];
 
 export const SIGNED_URL_SECONDS = 300;

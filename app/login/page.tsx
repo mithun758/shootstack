@@ -11,9 +11,10 @@ export default async function Login() {
   if (!devAuthEnabled()) notFound();
   const users = await db.user.findMany({ include: { creator: true, house: true }, orderBy: { phone: "asc" } });
   return (
-    <main className="mx-auto min-h-dvh max-w-[720px] px-4 py-12 md:px-6">
+    <main className="min-h-dvh bg-canvas text-ink"><div className="mx-auto max-w-[720px] px-4 py-12 md:px-6">
       <h1 className="text-2xl md:text-3xl">Sign in to ShootStack</h1>
       <p className="mt-2 text-ink-2">Development sign-in. Pick a seeded account to see its home. Phone OTP comes later.</p>
+      <p className="mt-2 text-sm text-ink-2">New creator? <a href="/signup" className="font-medium text-ink underline underline-offset-4">Create an account</a></p>
       <div className="mt-8 space-y-8">
         {ORDER.map((role) => (
           <section key={role} aria-labelledby={`r-${role}`}>
@@ -37,6 +38,6 @@ export default async function Login() {
           </section>
         ))}
       </div>
-    </main>
+    </div></main>
   );
 }

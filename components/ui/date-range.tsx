@@ -19,6 +19,7 @@ export function DateRangePicker({ value, onChange, unavailable = new Set<string>
   }
   function pick(d: Date) {
     if (!value.from || value.to) return onChange({ from: d });
+    if (key(d) === key(value.from)) return; // the return day has to be a later one, so ignore a second tap on the pickup day
     if (isBefore(d, value.from)) return onChange({ from: d });
     if (blocked(value.from, d)) return onChange({ from: d });
     onChange({ from: value.from, to: d });

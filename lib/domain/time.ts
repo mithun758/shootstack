@@ -19,13 +19,14 @@ export const IST = {
   },
 };
 
-/** "Due in 4h · 6:00 pm" style relative plus absolute time. */
+/** "In 4h · 6:00 pm", "3h ago · 6:00 pm" or "Just now · 6:00 pm". Under a minute either way counts as now, so small clock differences never read as "in 0m". */
 export function relativeWithClock(target: Date, now: Date = new Date()): string {
-  const mins = Math.round((target.getTime() - now.getTime()) / 60000);
-  const abs = Math.abs(mins);
-  const span = abs < 60 ? `${abs}m` : abs < 1440 ? `${Math.floor(abs / 60)}h` : `${Math.floor(abs / 1440)}d`;
+  const diffMs = target.getTime() - now.getTime();
   const clock = formatInTimeZone(target, TZ, "h:mm aaa");
-  return mins >= 0 ? `In ${span} · ${clock}` : `${span} ago · ${clock}`;
+  if (Math.abs(diffMs) < 60_000) return `Just now · ${clock}`;
+  const mins = Math.round(Math.abs(diffMs) / 60000);
+  const span = mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.floor(mins / 60)}h` : `${Math.floor(mins / 1440)}d`;
+  return diffMs > 0 ? `In ${span} · ${clock}` : `${span} ago · ${clock}`;
 }
 
 import { fromZonedTime } from "date-fns-tz";

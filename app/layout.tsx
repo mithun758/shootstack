@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-IN" data-theme="dark" className={`${inter.variable} ${mono.variable}`}>
       <body style={{ ["--font-heading" as string]: '"General Sans", var(--font-inter)' }}>
         <MotionProvider>{children}</MotionProvider>
-        <Toaster position="bottom-right" theme="system" />
+        <Toaster position="bottom-right" theme="dark" toastOptions={{ style: { background: "var(--bg-elevated)", color: "var(--text-primary)", border: "1px solid var(--border-subtle)" }, descriptionClassName: "!text-[var(--text-secondary)]" }} />
       </body>
     </html>
   );

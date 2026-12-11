@@ -65,7 +65,7 @@ export function DropZone({ label, accept, onFiles, error, state = "idle", hint }
         onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
         className={cn("relative flex min-h-32 w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-card border border-dashed bg-sunken px-4 py-6 text-center transition-all",
           over ? "border-iris shadow-[0_0_0_4px_var(--primary-soft)]" : "border-line-strong hover:border-ink-3", error && "border-coral")}>
-        <UploadCloud size={24} strokeWidth={1.5} className={over ? "text-iris" : "text-ink-2"} aria-hidden />
+        <UploadCloud size={24} strokeWidth={1.5} className={over ? "text-iris-text" : "text-ink-2"} aria-hidden />
         <span className="text-sm font-medium">{label}</span>
         <span className="text-xs text-ink-2">{hint ?? "Drop a file here or choose one"}</span>
         {state === "loading" && (
@@ -107,3 +107,22 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentPro
     );
   },
 );
+
+/** Native file input so the file travels with the form. Shows the chosen name; never relies on colour alone. */
+export function FileField({ label, name, accept, error, hint }: { label: string; name: string; accept?: string; error?: string; hint?: string }) {
+  const id = React.useId();
+  const [fileName, setFileName] = React.useState<string>();
+  const note = error ?? hint;
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="text-xs font-medium text-ink-2">{label}</label>
+      <label htmlFor={id} className={cn("flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control border border-dashed bg-sunken px-3 text-sm transition-colors hover:border-ink-3 focus-within:border-iris", error ? "border-coral" : "border-line-strong")}>
+        <UploadCloud size={18} strokeWidth={1.5} aria-hidden className="shrink-0 text-ink-2" />
+        <span className={cn("min-w-0 truncate", fileName ? "text-ink" : "text-ink-2")}>{fileName ?? "Choose a file"}</span>
+      </label>
+      <input id={id} name={name} type="file" accept={accept} className="sr-only" aria-describedby={note ? `${id}-note` : undefined} aria-invalid={!!error || undefined}
+        onChange={(e) => setFileName(e.target.files?.[0]?.name)} />
+      {note && <p id={`${id}-note`} className={cn("text-xs", error ? "text-coral" : "text-ink-2")}>{note}</p>}
+    </div>
+  );
+}

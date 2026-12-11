@@ -22,6 +22,7 @@ const config: Config = {
           pressed: v("primary-pressed"),
           soft: v("primary-soft"),
           on: v("on-primary"),
+          text: v("primary-text"),
         },
         mint: v("mint"),
         amber: v("amber"),

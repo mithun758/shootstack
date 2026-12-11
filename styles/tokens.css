@@ -16,6 +16,8 @@
   --primary-pressed: #3c4bd6;
   --primary-soft: color-mix(in srgb, #4a5bf0 14%, transparent);
   --on-primary: #ffffff;
+  /* Iris for text and links. Derived, not in the brief: #4A5BF0 is only 3.45:1 on bg/surface. */
+  --primary-text: #8e9bff;
 
   --mint: #2bd9a6;
   --amber: #f5b544;
@@ -45,6 +47,7 @@
   --primary-pressed: #3140bd;
   --primary-soft: color-mix(in srgb, #4a5bf0 12%, transparent);
   --on-primary: #ffffff;
+  --primary-text: #3c4bd6;
 
   /* Darker status inks so text and icons pass AA on light surfaces. */
   --mint: #086b4e;
