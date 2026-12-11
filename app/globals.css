@@ -46,3 +46,11 @@ h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 600; }
 .hatched {
   background-image: repeating-linear-gradient(135deg, var(--border-strong) 0 1px, transparent 1px 6px);
 }
+
+/* Printing a QR label: hide everything except the label itself. */
+@media print {
+  body * { visibility: hidden !important; }
+  .print-label, .print-label * { visibility: visible !important; }
+  .print-label { position: fixed; left: 0; top: 0; width: 62mm !important; max-width: none !important; border: 0 !important; padding: 2mm !important; }
+  @page { margin: 6mm; }
+}

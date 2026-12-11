@@ -118,7 +118,48 @@ async function main() {
       });
     }
   }
+  await seedDemoBookings(houseRows[0].id);
   console.log(`Seeded ${houseRows.length} houses, ${catalogue.length} items, ${Object.keys(templates).length} templates, ${users.length} users`);
 }
 
 main().finally(() => db.$disconnect());
+
+/** Demo bookings so the calendar has something to show. Idempotent: replaced on every run. */
+async function seedDemoBookings(houseId: string) {
+  const house = await db.rentalHouse.findUniqueOrThrow({ where: { id: houseId } });
+  const items = await db.item.findMany({ where: { houseId }, orderBy: { serial: "asc" } });
+  const creators = await db.user.findMany({ where: { role: "CREATOR", creator: { kycStatus: "ACTIVE" } }, orderBy: { phone: "asc" } });
+  if (items.length < 8 || creators.length < 2) return;
+
+  const old = await db.booking.findMany({ where: { code: { startsWith: "SEED-" } }, select: { id: true } });
+  for (const b of old) {
+    await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "bookingId" = ${b.id}::uuid`;
+    await db.bookingItem.deleteMany({ where: { bookingId: b.id } });
+    await db.booking.delete({ where: { id: b.id } });
+  }
+  await db.item.update({ where: { id: items[4].id }, data: { status: "UNDER_REPAIR" } });
+
+  const base = new Date(); base.setUTCHours(4, 30, 0, 0); // 10:00 IST today
+  const at = (days: number, hours = 0) => new Date(base.getTime() + days * 86_400_000 + hours * 3_600_000);
+  const plan = [
+    { code: "SEED-1", who: 0, items: [0], from: at(1), to: at(3), status: "APPROVED" as const },
+    { code: "SEED-2", who: 1, items: [0], from: at(3, 5), to: at(5), status: "FUNDED" as const },
+    { code: "SEED-3", who: 0, items: [1], from: at(-1), to: at(1, 8), status: "PICKED_UP" as const },
+    { code: "SEED-4", who: 1, items: [2], from: at(6, -1), to: at(9, -1), status: "APPROVED" as const },
+    { code: "SEED-5", who: 0, items: [3], from: at(2, 1), to: at(4, 1), status: "FUNDED" as const },
+    { code: "SEED-6", who: 1, items: [5, 6], from: at(8), to: at(10), status: "APPROVED" as const },
+  ];
+  for (const p of plan) {
+    const booking = await db.booking.create({
+      data: {
+        code: p.code, creatorId: creators[p.who].id, houseId, pickupAt: p.from, returnAt: p.to, status: p.status, fundingMode: "AGENCY",
+        items: { create: p.items.map((i) => ({ itemId: items[i].id, dayRatePaise: items[i].dayRateInrPaise, depositPaise: 0, lineStatus: "APPROVED" as const })) },
+      },
+    });
+    const end = new Date(p.to.getTime() + house.bufferHours * 3_600_000); // buffer after return only
+    for (const i of p.items) {
+      await db.$executeRaw`INSERT INTO "ItemReservation" (id, "itemId", "bookingId", period)
+        VALUES (gen_random_uuid(), ${items[i].id}::uuid, ${booking.id}::uuid, tstzrange(${p.from}::timestamptz, ${end}::timestamptz, '[)'))`;
+    }
+  }
+}

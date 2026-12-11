@@ -1,19 +1,22 @@
 "use client";
 import * as React from "react";
 import { motion } from "motion/react";
+import Image from "next/image";
 import { Camera, RotateCw } from "lucide-react";
 import { duration, ease, hoverLift, press } from "@/components/motion/presets";
 import { formatInr } from "@/lib/domain/money";
 import { StatusPill } from "./status-pill";
 
-export function GearCard({ id, name, category, dayRatePaise, depositPaise, status, tint = "var(--sky)", onClick }: {
-  id: string; name: string; category: string; dayRatePaise: number; depositPaise: number; status: string; tint?: string; onClick?: () => void;
+export const BLUR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjMiPjxyZWN0IHdpZHRoPSI0IiBoZWlnaHQ9IjMiIGZpbGw9IiMxYzFmMjYiLz48L3N2Zz4=";
+
+export function GearCard({ id, name, category, dayRatePaise, depositPaise, status, tint = "var(--sky)", imageUrl, onClick }: {
+  id: string; name: string; category: string; dayRatePaise: number; depositPaise: number; status: string; tint?: string; imageUrl?: string | null; onClick?: () => void;
 }) {
   return (
     <motion.button type="button" onClick={onClick} whileHover={hoverLift} whileTap={press}
       style={{ viewTransitionName: `gear-${id}`, background: `color-mix(in srgb, ${tint} 6%, var(--bg-surface))` }}
       className="group flex w-full flex-col overflow-hidden rounded-card border border-line text-left shadow-elevated transition-colors hover:border-line-strong">
-      <div className="relative flex aspect-[4/3] items-center justify-center bg-sunken text-ink-2"><Camera size={32} strokeWidth={1.5} aria-hidden />
+      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-sunken text-ink-2">{imageUrl ? <Image src={imageUrl} alt="" fill sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw" placeholder="blur" blurDataURL={BLUR} className="object-cover" /> : <Camera size={32} strokeWidth={1.5} aria-hidden />}
         <div className="absolute left-3 top-3"><StatusPill status={status} /></div>
       </div>
       <div className="space-y-2 p-4">

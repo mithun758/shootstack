@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db/client";
 
@@ -37,14 +38,20 @@ export function devAuthEnabled(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
+/** One database lookup per request, however many layouts, pages and actions ask for the session. */
+const loadUser = cache(async (userId: string) => {
+  const user = await db.user.findUnique({ where: { id: userId } });
+  if (!user || user.status !== "ACTIVE") return null;
+  // Only creators have a profile, so every other role skips that query.
+  const creator = user.role === "CREATOR" ? await db.creatorProfile.findUnique({ where: { userId: user.id } }) : null;
+  return { ...user, creator };
+});
+
 export async function getSession() {
   if (!devAuthEnabled()) return null;
   const jar = await cookies();
   const userId = decodeSession(jar.get(SESSION_COOKIE)?.value);
-  if (!userId) return null;
-  const user = await db.user.findUnique({ where: { id: userId }, include: { creator: true } });
-  if (!user || user.status !== "ACTIVE") return null;
-  return user;
+  return userId ? loadUser(userId) : null;
 }
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>;

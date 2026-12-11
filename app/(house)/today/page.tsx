@@ -1,11 +1,11 @@
-import { requireRole } from "@/lib/auth/guards";
-import { AppShell, EmptyHome } from "@/components/shell/app-shell";
+import { EmptyState } from "@/components/ui/data";
+import { PageHeader } from "@/components/shell/house-shell";
 
-export default async function Page() {
-  const user = await requireRole("HOUSE_ADMIN");
+export default function Today() {
   return (
-    <AppShell role={user.role} title="Today" subtitle="Pickups, returns and anything overdue.">
-      <EmptyHome heading="Nothing moving today" body="New requests will appear in your inbox." />
-    </AppShell>
+    <>
+      <PageHeader title="Today" subtitle="Pickups, returns and anything overdue." />
+      <EmptyState title="Nothing moving today" body="New requests will appear in your inbox." />
+    </>
   );
 }

@@ -27,3 +27,18 @@ export function relativeWithClock(target: Date, now: Date = new Date()): string 
   const clock = formatInTimeZone(target, TZ, "h:mm aaa");
   return mins >= 0 ? `In ${span} · ${clock}` : `${span} ago · ${clock}`;
 }
+
+import { fromZonedTime } from "date-fns-tz";
+
+const DAY_MS = 86_400_000;
+
+/** Midnight IST at the start of the given yyyy-MM-dd, as a UTC instant. India has no DST, so days are always 24 h. */
+export function istDayStart(dateKey: string): Date {
+  return fromZonedTime(`${dateKey}T00:00:00`, TZ);
+}
+
+export function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * DAY_MS);
+}
+
+export const isDateKey = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(istDayStart(s).getTime());

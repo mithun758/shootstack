@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, CheckCircle2, Clock, Hammer, Truck, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Archive, CheckCircle2, Clock, Hammer, Truck, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { duration } from "@/components/motion/presets";
 
@@ -19,6 +19,7 @@ export const STATUS: Record<string, { tone: Tone; label: string; icon: LucideIco
   REJECTED: { tone: "coral", label: "Rejected", icon: XCircle },
   OUT: { tone: "sky", label: "Out on shoot", icon: Truck },
   UNDER_REPAIR: { tone: "slate", label: "Under repair", icon: Hammer },
+  RETIRED: { tone: "slate", label: "Retired", icon: Archive },
 };
 
 /** Colour never stands alone: every pill has an icon and a label. */

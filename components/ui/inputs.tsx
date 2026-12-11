@@ -78,3 +78,32 @@ export function DropZone({ label, accept, onFiles, error, state = "idle", hint }
     </div>
   );
 }
+
+export const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"select"> & { label: string; error?: string }>(
+  function Select({ label, error, id, className, children, ...rest }, ref) {
+    const auto = React.useId();
+    const fid = id ?? auto;
+    return (
+      <div className="space-y-1.5">
+        <label htmlFor={fid} className="text-xs font-medium text-ink-2">{label}</label>
+        <select ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={error ? `${fid}-note` : undefined} className={cn(field, "appearance-auto pr-8", error && "border-coral", className)} {...rest}>{children}</select>
+        {error && <p id={`${fid}-note`} className="text-xs text-coral">{error}</p>}
+      </div>
+    );
+  },
+);
+
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea"> & { label: string; error?: string; hint?: string }>(
+  function Textarea({ label, error, hint, id, className, ...rest }, ref) {
+    const auto = React.useId();
+    const fid = id ?? auto;
+    const note = error ?? hint;
+    return (
+      <div className="space-y-1.5">
+        <label htmlFor={fid} className="text-xs font-medium text-ink-2">{label}</label>
+        <textarea ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={note ? `${fid}-note` : undefined} className={cn(field, "min-h-24 py-2.5", error && "border-coral", className)} {...rest} />
+        {note && <p id={`${fid}-note`} className={cn("text-xs", error ? "text-coral" : "text-ink-2")}>{note}</p>}
+      </div>
+    );
+  },
+);

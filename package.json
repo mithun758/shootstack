@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "storage:setup": "tsx scripts/setup-storage.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
