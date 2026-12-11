@@ -1,0 +1,340 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  directUrl  = env("DIRECT_URL")
+  extensions = [btree_gist]
+}
+
+enum Role {
+  CREATOR
+  HOUSE_ADMIN
+  WAREHOUSE
+  OPS
+  AGENCY
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum KycStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+}
+
+enum ItemStatus {
+  AVAILABLE
+  UNDER_REPAIR
+  RETIRED
+}
+
+enum DepositRuleType {
+  FIXED
+  PERCENT_OF_VALUE
+}
+
+enum BriefStatus {
+  SUBMITTED
+  KIT_SENT
+  CLOSED
+}
+
+enum BookingStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  FUNDED
+  PICKED_UP
+  RETURNED_PENDING_INSPECTION
+  INSPECTED
+  SETTLED
+  REJECTED
+  CANCELLED
+}
+
+enum FundingMode {
+  AGENCY
+  CREATOR
+}
+
+enum LineStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum PaymentKind {
+  RENTAL
+  DEPOSIT
+}
+
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum DepositStatus {
+  HELD
+  RELEASED
+  PARTIALLY_DEDUCTED
+  FULLY_DEDUCTED
+}
+
+enum HandoverType {
+  PICKUP
+  RETURN
+}
+
+enum Condition {
+  OK
+  DAMAGED
+}
+
+enum PassportKind {
+  HANDOVER
+  DEFECT
+  REPAIR
+}
+
+enum ConcernStatus {
+  OPEN
+  CREATOR_RESPONDED
+  SETTLED
+}
+
+enum Channel {
+  IN_APP
+  WHATSAPP
+}
+
+model User {
+  id            String          @id @default(uuid()) @db.Uuid
+  authId        String?         @unique
+  phone         String          @unique
+  role          Role
+  status        UserStatus      @default(ACTIVE)
+  houseId       String?         @db.Uuid
+  createdAt     DateTime        @default(now()) @db.Timestamptz
+  creator       CreatorProfile?
+  house         RentalHouse?    @relation(fields: [houseId], references: [id])
+  notifications Notification[]
+}
+
+model CreatorProfile {
+  userId         String    @id @db.Uuid
+  name           String
+  dob            DateTime  @db.Date
+  socialHandle   String
+  idDocumentPath String?
+  kycStatus      KycStatus @default(PENDING)
+  kycReviewedBy  String?   @db.Uuid
+  user           User      @relation(fields: [userId], references: [id])
+  briefs         Brief[]
+  bookings       Booking[]
+}
+
+model RentalHouse {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String
+  address          String
+  pickupLocation   String
+  bufferHours      Int       @default(4)
+  lateFeePerDayPct Int       @default(50)
+  lateGraceMinutes Int       @default(60)
+  users            User[]
+  items            Item[]
+  bookings         Booking[]
+}
+
+model Item {
+  id                String            @id @default(uuid()) @db.Uuid
+  houseId           String            @db.Uuid
+  name              String
+  category          String
+  serial            String
+  valueInrPaise     Int
+  dayRateInrPaise   Int
+  depositRuleType   DepositRuleType
+  depositRuleAmount Int
+  components        String[]
+  photos            String[]
+  status            ItemStatus        @default(AVAILABLE)
+  qrCode            String            @unique
+  house             RentalHouse       @relation(fields: [houseId], references: [id])
+  bookingItems      BookingItem[]
+  reservations      ItemReservation[]
+  passport          PassportEntry[]
+
+  @@unique([houseId, serial])
+}
+
+model KitTemplate {
+  id        String @id @default(uuid()) @db.Uuid
+  shootType String @unique
+  lines     Json
+}
+
+model Brief {
+  id        String         @id @default(uuid()) @db.Uuid
+  creatorId String         @db.Uuid
+  filePath  String?
+  shootType String
+  notes     String?
+  status    BriefStatus    @default(SUBMITTED)
+  createdAt DateTime       @default(now()) @db.Timestamptz
+  creator   CreatorProfile @relation(fields: [creatorId], references: [userId])
+  bookings  Booking[]
+}
+
+model Booking {
+  id              String         @id @default(uuid()) @db.Uuid
+  code            String         @unique
+  creatorId       String         @db.Uuid
+  houseId         String         @db.Uuid
+  briefId         String?        @db.Uuid
+  pickupAt        DateTime       @db.Timestamptz
+  returnAt        DateTime       @db.Timestamptz
+  status          BookingStatus  @default(DRAFT)
+  fundingMode     FundingMode?
+  quotePaise      Int?
+  rejectionReason String?
+  overdue         Boolean        @default(false)
+  lateFeePaise    Int            @default(0)
+  lastReminderAt  DateTime?      @db.Timestamptz
+  payToken        String?        @unique
+  createdAt       DateTime       @default(now()) @db.Timestamptz
+  creator         CreatorProfile @relation(fields: [creatorId], references: [userId])
+  house           RentalHouse    @relation(fields: [houseId], references: [id])
+  brief           Brief?         @relation(fields: [briefId], references: [id])
+  items           BookingItem[]
+  payments        Payment[]
+  deposit         Deposit?
+  concern         DamageConcern?
+
+  @@index([houseId, status])
+  @@index([creatorId])
+}
+
+model BookingItem {
+  id           String     @id @default(uuid()) @db.Uuid
+  bookingId    String     @db.Uuid
+  itemId       String     @db.Uuid
+  dayRatePaise Int
+  depositPaise Int
+  lineStatus   LineStatus @default(REQUESTED)
+  booking      Booking    @relation(fields: [bookingId], references: [id])
+  item         Item       @relation(fields: [itemId], references: [id])
+  handovers    Handover[]
+
+  @@unique([bookingId, itemId])
+}
+
+// period = [pickupAt, returnAt + bufferHours): buffer after return only.
+model ItemReservation {
+  id        String                   @id @default(uuid()) @db.Uuid
+  itemId    String                   @db.Uuid
+  bookingId String                   @db.Uuid
+  period    Unsupported("tstzrange")
+  item      Item                     @relation(fields: [itemId], references: [id])
+
+  @@index([bookingId])
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  bookingId   String        @db.Uuid
+  kind        PaymentKind
+  provider    String
+  providerRef String        @unique
+  amountPaise Int
+  status      PaymentStatus @default(CREATED)
+  booking     Booking       @relation(fields: [bookingId], references: [id])
+}
+
+model WebhookEvent {
+  id         String   @id
+  receivedAt DateTime @default(now()) @db.Timestamptz
+  payload    Json
+}
+
+model Deposit {
+  id            String        @id @default(uuid()) @db.Uuid
+  bookingId     String        @unique @db.Uuid
+  heldPaise     Int
+  deductedPaise Int           @default(0)
+  refundedPaise Int           @default(0)
+  status        DepositStatus @default(HELD)
+  booking       Booking       @relation(fields: [bookingId], references: [id])
+}
+
+model Handover {
+  id            String       @id @default(uuid()) @db.Uuid
+  bookingItemId String       @db.Uuid
+  type          HandoverType
+  scannedAt     DateTime     @default(now()) @db.Timestamptz
+  scannedBy     String       @db.Uuid
+  checklist     Json
+  photoPaths    String[]
+  condition     Condition
+  notes         String?
+  bookingItem   BookingItem  @relation(fields: [bookingItemId], references: [id])
+
+  @@unique([bookingItemId, type])
+}
+
+model PassportEntry {
+  id        String       @id @default(uuid()) @db.Uuid
+  itemId    String       @db.Uuid
+  bookingId String?      @db.Uuid
+  kind      PassportKind
+  payload   Json
+  createdAt DateTime     @default(now()) @db.Timestamptz
+  item      Item         @relation(fields: [itemId], references: [id])
+
+  @@index([itemId, createdAt])
+}
+
+model DamageConcern {
+  id              String        @id @default(uuid()) @db.Uuid
+  bookingId       String        @unique @db.Uuid
+  lines           Json
+  status          ConcernStatus @default(OPEN)
+  creatorResponse Json?
+  settledAt       DateTime?     @db.Timestamptz
+  booking         Booking       @relation(fields: [bookingId], references: [id])
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  type      String
+  payload   Json
+  channel   Channel
+  readAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  actorId  String?  @db.Uuid
+  action   String
+  entity   String
+  entityId String
+  before   Json?
+  after    Json?
+  at       DateTime @default(now()) @db.Timestamptz
+
+  @@index([entity, entityId])
+}
