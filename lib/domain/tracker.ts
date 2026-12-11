@@ -1,6 +1,6 @@
 import { IST } from "./time";
 
-export const TRACKER_STEPS = ["Requested", "Approved", "Funded", "Picked up", "Returned", "Settled"] as const;
+export const TRACKER_STEPS = ["Placed", "Approved", "Funded", "Picked up", "Returned", "Inspected", "Settled"] as const;
 
 /** How many of the steps are complete for a booking status. A rejected or cancelled booking stops where it was. */
 export function stepsReached(status: string, lastReached = 0): number {
@@ -9,15 +9,16 @@ export function stepsReached(status: string, lastReached = 0): number {
     case "APPROVED": return 2;
     case "FUNDED": return 3;
     case "PICKED_UP": return 4;
-    case "RETURNED_PENDING_INSPECTION": case "INSPECTED": return 5;
-    case "SETTLED": return 6;
+    case "RETURNED_PENDING_INSPECTION": return 5;
+    case "INSPECTED": return 6;
+    case "SETTLED": return 7;
     case "REJECTED": case "CANCELLED": return lastReached;
     default: return 0;
   }
 }
 
 /** The audit actions that mark each step, in order. */
-export const STEP_ACTION = ["booking.submit", "booking.approve", "booking.fund", "booking.pick_up", "booking.return", "booking.settle"] as const;
+export const STEP_ACTION = ["booking.submit", "booking.approve", "booking.fund", "booking.pick_up", "booking.return", "booking.inspect", "booking.settle"] as const;
 
 export const stepIndexOf = (action: string): number => STEP_ACTION.indexOf(action as (typeof STEP_ACTION)[number]);
 

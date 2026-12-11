@@ -70,12 +70,12 @@ export function PassportCard({ name, serial, entries, onPair }: { name: string; 
 export function ComparisonSlider({ before, after }: { before: React.ReactNode; after: React.ReactNode }) {
   const [pos, setPos] = React.useState(50);
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-card border border-line bg-sunken select-none">
+    <div className="ring-within relative aspect-[4/3] w-full select-none overflow-hidden border border-line bg-sunken">
       <div className="absolute inset-0">{after}</div>
       <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}>{before}</div>
-      <span className="absolute left-3 top-3 rounded-chip bg-canvas/80 px-2 py-1 text-xs">Before</span>
-      <span className="absolute right-3 top-3 rounded-chip bg-canvas/80 px-2 py-1 text-xs">After</span>
-      <div className="pointer-events-none absolute inset-y-0 w-0.5 bg-ink" style={{ left: `${pos}%` }}><span className="absolute left-1/2 top-1/2 size-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink bg-canvas" /></div>
+      <span className="mono absolute left-3 top-3 bg-canvas px-2 py-1">Before</span>
+      <span className="mono absolute right-3 top-3 bg-canvas px-2 py-1">After</span>
+      <div className="pointer-events-none absolute inset-y-0 w-px bg-ink" style={{ left: `${pos}%` }}><span aria-hidden className="absolute left-1/2 top-1/2 size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-pill bg-accent" /></div>
       <input type="range" min={0} max={100} value={pos} onChange={(e) => setPos(Number(e.target.value))} aria-label="Compare before and after" className="absolute inset-0 size-full cursor-ew-resize opacity-0" />
     </div>
   );

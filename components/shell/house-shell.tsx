@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
 import { NotificationBell } from "./notification-bell";
+import { LiveRefresh } from "./live-refresh";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { searchHouseAction } from "@/app/(house)/today/actions";
 import { signOut as signOutAction } from "@/lib/actions/auth";
@@ -38,6 +39,7 @@ export function HouseShell({ houseName, signOut, children }: { houseName: React.
   }, [go]);
   return (
     <div className="min-h-dvh bg-canvas text-ink md:grid md:grid-cols-[232px_1fr]">
+      <LiveRefresh />
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-4 py-3 md:block md:px-5 md:py-5">
           <div>

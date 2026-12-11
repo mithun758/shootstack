@@ -4,6 +4,7 @@ import { getCreatorShoot, listAddableItems, unavailableDays } from "@/lib/db/boo
 import { getFundingState } from "@/lib/db/payments";
 import { getConcernForCreator } from "@/lib/db/inspections";
 import { trackerEvents } from "@/lib/db/tracker";
+import { itemInfo, lineHandling } from "@/lib/db/gear-info";
 import { lineRentalPaise, rentalDays } from "@/lib/domain/pricing";
 import { appOrigin } from "@/lib/services/origin";
 import { bookingEligibility } from "@/lib/domain/eligibility";
@@ -14,9 +15,10 @@ import { ShootFlow, type FlowAddable, type FlowBooking } from "@/components/crea
 
 export const metadata = { title: "Shoot · ShootStack" };
 
-export default async function ShootPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ShootPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ reading?: string }> }) {
   const user = await requireRole("CREATOR");
   const { id } = await params;
+  const { reading } = await searchParams;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const shoot = await getCreatorShoot(user.id, id); // scoped to this creator in the query
   if (!shoot) notFound();
@@ -31,7 +33,7 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
       id: booking.id, code: booking.code, status: booking.status, houseName: booking.house.name, pickupLocation: booking.house.pickupLocation,
       pickupAt: booking.pickupAt?.toISOString() ?? null, returnAt: booking.returnAt?.toISOString() ?? null,
       fundingMode: booking.fundingMode, quotePaise: booking.quotePaise, rejectionReason: booking.rejectionReason,
-      lines: booking.items.map((l) => ({ id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus })),
+      lines: booking.items.map((l) => ({ id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus, imageKey: l.item.imageKey, catalogImagePath: l.item.catalogImagePath, components: l.item.components, itemStatus: l.item.status })),
     };
     if (["APPROVED", "FUNDED"].includes(booking.status)) {
       const f = await getFundingState(user.id, booking.id);
@@ -65,16 +67,21 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
     }
     if (booking.status === "DRAFT") {
       const items = await listAddableItems(booking.houseId, booking.items.map((l) => l.itemId));
-      addable = items.map((i) => ({ id: i.id, name: i.name, category: i.category, dayRatePaise: i.dayRateInrPaise, depositPaise: dep(i) }));
+      addable = items.map((i) => ({ id: i.id, name: i.name, category: i.category, serial: i.serial, dayRatePaise: i.dayRateInrPaise, depositPaise: dep(i), imageKey: i.imageKey, catalogImagePath: i.catalogImagePath, components: i.components }));
       const now = new Date();
       unavailable = await unavailableDays([...booking.items.map((l) => l.itemId)], now, addDays(now, 120));
     }
   }
+  const knowledge = flowBooking ? await itemInfo([...flowBooking.lines.map((l) => l.itemId), ...addable.map((a) => a.id)]) : {};
+  const handling = flowBooking && booking && booking.status !== "DRAFT" ? await lineHandling(booking.id, booking.status) : {};
+  if (flowBooking) flowBooking.lines = flowBooking.lines.map((l) => ({ ...l, handling: handling[l.id] ?? null }));
   return (
     <ShootFlow
+      info={knowledge}
       brief={{ id: brief.id, shootType: brief.shootType, notes: brief.notes, hasFile: !!brief.filePath }}
       booking={flowBooking} addable={addable} unavailableDays={unavailable}
-      canBook={bookingEligibility(user.creator?.kycStatus).ok}
+      canBook={bookingEligibility(user.creator?.kycStatus).ok} showReading={reading === "1"}
+      kyc={{ status: user.creator?.kycStatus ?? "PENDING", submittedAt: user.createdAt.toISOString(), reason: user.creator?.kycRejectionReason ?? null }}
     />
   );
 }

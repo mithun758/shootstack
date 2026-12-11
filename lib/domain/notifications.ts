@@ -6,7 +6,8 @@ export type NotificationType =
   | "BOOKING_APPROVED" | "BOOKING_REJECTED" | "BOOKING_CANCELLED" | "PAYMENT_RECEIVED" | "BOOKING_FUNDED"
   | "PICKUP_REMINDER" | "PICKED_UP" | "RETURNED"
   | "OVERDUE_REMINDER" | "OVERDUE_ALERT" | "NEXT_BOOKING_AT_RISK"
-  | "CONCERN_RAISED" | "CONCERN_RESPONDED" | "CONCERN_SETTLED" | "DEPOSIT_RELEASED" | "REFUND_PENDING";
+  | "CONCERN_RAISED" | "CONCERN_RESPONDED" | "CONCERN_SETTLED" | "DEPOSIT_RELEASED" | "REFUND_PENDING"
+  | "KYC_SUBMITTED" | "ISSUE_REPORTED" | "ISSUE_RECORDED" | "ITEM_UNAVAILABLE" | "ORDER_PARTLY_APPROVED";
 
 export type Tone = "info" | "success" | "warning" | "alert";
 export interface Rendered { title: string; body: string; href: string; tone: Tone }
@@ -37,7 +38,7 @@ export function render(type: NotificationType, p: Payload): Rendered {
     case "KYC_ACTIVE":
       return { title: "You are verified", body: "Your ID has been checked. You can start booking gear.", href: s(p.href, "/shoots"), tone: "success" };
     case "KYC_REJECTED":
-      return { title: "We could not verify your account", body: "Contact us and we will help sort it out.", href: s(p.href, "/shoots"), tone: "warning" };
+      return { title: "We could not verify your account", body: s(p.reason) ? `${s(p.reason)} You can upload your ID again.` : "Upload your ID again, or contact us and we will help sort it out.", href: s(p.href, "/shoots"), tone: "warning" };
     case "BOOKING_APPROVED":
       return p.partial
         ? { title: "Part of your request is approved", body: `${house} approved some items with a quote of ${formatInr(n(p.quotePaise))}. Your dates are held.`, href, tone: "success" }
@@ -74,6 +75,16 @@ export function render(type: NotificationType, p: Payload): Rendered {
       return { title: "Concern settled", body: `${formatInr(n(p.deductedPaise))} was taken for ${code}. ${formatInr(n(p.refundPaise))} of your deposit is on its way back.`, href, tone: "info" };
     case "DEPOSIT_RELEASED":
       return { title: n(p.deductedPaise) > 0 ? "Deposit settled" : "Deposit released", body: n(p.deductedPaise) > 0 ? `${formatInr(n(p.refundedPaise))} has been returned for ${code}.` : `Your full deposit of ${formatInr(n(p.refundedPaise))} has been returned for ${code}.`, href, tone: "success" };
+    case "KYC_SUBMITTED":
+      return { title: "New renter to verify", body: `${s(p.renter, "A renter")} signed up and is waiting for their ID to be checked.`, href: s(p.href, "/renters"), tone: "info" };
+    case "ISSUE_REPORTED":
+      return { title: "Issue reported on gear in use", body: `${s(p.renter, "A renter")} reported a problem with ${s(p.itemName, "an item")} on ${code}: ${s(p.text)}`, href: s(p.href, "/concerns"), tone: "alert" };
+    case "ISSUE_RECORDED":
+      return { title: "We have your report", body: `Your note about ${s(p.itemName, "the item")} on ${code} is recorded${s(p.at) ? ` (${at(p.at)})` : ""}. ${house} can see it.`, href, tone: "info" };
+    case "ITEM_UNAVAILABLE":
+      return { title: "An item in your kit is unavailable", body: `${s(p.itemName, "An item")} is not available right now. Swap it for something similar before you order.`, href, tone: "warning" };
+    case "ORDER_PARTLY_APPROVED":
+      return { title: "Some items need swapping", body: `${house} approved part of ${code}. Swap the rest for alternatives, or leave them out.`, href, tone: "warning" };
     case "REFUND_PENDING":
       return { title: "A refund is waiting", body: `The refund of ${formatInr(n(p.amountPaise))} for ${code} has not gone through yet. Retry it from Returns.`, href: s(p.href, "/concerns"), tone: "warning" };
   }

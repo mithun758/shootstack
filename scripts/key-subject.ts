@@ -13,7 +13,43 @@ import { key } from "./key-subject-core";
 const SRC = process.env.KEY_SRC ?? "public/assets/source";
 const OUT = process.env.KEY_OUT ?? "public/assets/subjects";
 
+const GEAR_SRC = process.env.KEY_GEAR_SRC ?? "public/assets/source/gear";
+const GEAR_OUT = process.env.KEY_GEAR_OUT ?? "public/assets/gear";
+const GEAR_MANIFEST = process.env.KEY_GEAR_MANIFEST ?? "lib/gear-images.json";
+const GEAR_WIDTHS = [1600, 640] as const;
+
+/**
+ * pnpm gear:key. Every PNG in public/assets/source/gear/ becomes a keyed product shot at 1600 and 640 px wide, as WebP and
+ * AVIF, and lib/gear-images.json records each file's real pixel size so the page can set width and height.
+ */
+async function gearBatch() {
+  if (!existsSync(GEAR_SRC)) { console.error(`No ${GEAR_SRC} folder. Save the generated PNGs there, named <key>.png (see docs/gear-image-prompts.md).`); process.exit(1); }
+  const files = readdirSync(GEAR_SRC).filter((f) => f.endsWith(".png"));
+  if (!files.length) { console.error(`No PNG files in ${GEAR_SRC}`); process.exit(1); }
+  mkdirSync(GEAR_OUT, { recursive: true });
+  const manifest: Record<string, { full: { width: number; height: number }; small: { width: number; height: number } }> = existsSync(GEAR_MANIFEST) ? JSON.parse(readFileSync(GEAR_MANIFEST, "utf8")) : {};
+  for (const f of files) {
+    const k = parse(f).name;
+    const { data, info } = await sharp(join(GEAR_SRC, f)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const keyed = key({ data, width: info.width, height: info.height });
+    const base = Buffer.from(keyed.data.buffer, keyed.data.byteOffset, keyed.data.byteLength);
+    const sizes: Record<number, { width: number; height: number }> = {};
+    for (const w of GEAR_WIDTHS) {
+      const img = () => sharp(base, { raw: { width: keyed.width, height: keyed.height, channels: 4 } }).resize({ width: w, withoutEnlargement: true });
+      await img().webp({ quality: 88, alphaQuality: 100 }).toFile(join(GEAR_OUT, `${k}-${w}.webp`));
+      await img().avif({ quality: 58 }).toFile(join(GEAR_OUT, `${k}-${w}.avif`));
+      const m = await sharp(join(GEAR_OUT, `${k}-${w}.webp`)).metadata();
+      sizes[w] = { width: m.width!, height: m.height! };
+    }
+    manifest[k] = { full: sizes[1600], small: sizes[640] };
+    console.log(`${k}: ${info.width}x${info.height} -> ${sizes[1600].width}x${sizes[1600].height}, ${sizes[640].width}x${sizes[640].height}`);
+  }
+  const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)));
+  writeFileSync(GEAR_MANIFEST, JSON.stringify(sorted, null, 2) + "\n");
+}
+
 async function main() {
+  if (process.argv[2] === "--gear") return gearBatch();
   if (!existsSync(SRC)) { console.error(`No ${SRC} folder. Add camera.png, lens.png, light.png and gimbal.png (see docs/asset-prompts.md).`); process.exit(1); }
   mkdirSync(OUT, { recursive: true });
   const only = process.argv[2];

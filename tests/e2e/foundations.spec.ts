@@ -1,27 +1,24 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import fs from "node:fs";
+import { signInWithPhone } from "./helpers";
 
 const SHOTS = "screenshots/milestone-1";
+// The seeded accounts, by their real numbers: everyone signs in the same way, with a code.
 const roles = [
-  { role: "CREATOR", home: "/shoots", heading: "Your shoots", theme: "dark" },
-  { role: "HOUSE_ADMIN", home: "/today", heading: "Today", theme: "dark" },
-  { role: "WAREHOUSE", home: "/scan", heading: "Scan mode", theme: "light" },
-  { role: "OPS", home: "/kyc-queue", heading: "KYC queue", theme: "dark" },
-  { role: "AGENCY", home: "/agency", heading: "Agency", theme: "dark" },
+  { role: "CREATOR", phone: "+919000000011", home: "/shoots", heading: "Your shoots" },
+  { role: "HOUSE_ADMIN", phone: "+919000000002", home: "/inbox", heading: "Inbox" }, // /orders, until the orders screen replaces the inbox
+  { role: "WAREHOUSE", phone: "+919000000003", home: "/scan", heading: "Scan mode" },
+  { role: "OPS", phone: "+919000000001", home: "/kyc-queue", heading: "KYC queue" },
+  { role: "AGENCY", phone: "+919000000004", home: "/agency", heading: "Agency" },
 ] as const;
-
-async function signIn(page: Page, role: string) {
-  await page.goto("/login");
-  await page.locator(`section[aria-labelledby="r-${role}"] button`).first().click();
-  await page.waitForURL((u) => u.pathname !== "/login");
-}
+const signIn = (page: Page, phone: string) => signInWithPhone(page, phone);
 
 test.beforeAll(() => fs.mkdirSync(SHOTS, { recursive: true }));
 
 for (const r of roles) {
   test(`${r.role} signs in and lands on a styled home`, async ({ page }) => {
-    await signIn(page, r.role);
+    await signIn(page, r.phone);
     await expect(page).toHaveURL(new RegExp(`${r.home}$`));
     await expect(page.getByRole("heading", { level: 1, name: r.heading })).toBeVisible();
     for (const [name, width, height] of [["1440", 1440, 900], ["360", 360, 740]] as const) {
@@ -35,14 +32,14 @@ for (const r of roles) {
   });
 }
 
-test("guards: signed out and wrong role are redirected", async ({ page }) => {
+test("guards: signed out is sent to sign in and back; the wrong role gets a 404", async ({ page }) => {
   await page.goto("/today");
-  await expect(page).toHaveURL(/\/login$/);
-  await signIn(page, "CREATOR");
-  await page.goto("/today");
-  await expect(page).toHaveURL(/\/shoots$/);
-  await page.goto("/scan");
-  await expect(page).toHaveURL(/\/shoots$/);
+  await expect(page).toHaveURL(/\/login\?next=%2Ftoday$/);
+  await signIn(page, "+919000000011"); // a renter
+  expect((await page.goto("/today"))?.status()).toBe(404);
+  expect((await page.goto("/scan"))?.status()).toBe(404);
+  expect((await page.goto("/orders"))?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Your shoots" })).toHaveCount(0); // not bounced to their own home either
 });
 
 test("login page screenshots", async ({ page }) => {

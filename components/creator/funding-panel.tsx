@@ -2,12 +2,10 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Copy, ExternalLink, Mail, MessageCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DepositRing } from "@/components/ui/booking";
 import { Modal } from "@/components/ui/overlays";
 import { Odometer } from "@/components/ui/odometer";
-import { StatusPill } from "@/components/ui/status-pill";
+import { StatusLabel } from "@/components/ui/status-pill";
 import { formatInr } from "@/lib/domain/money";
 import { createAgencyLinkAction, simulateCreatorPaymentAction, startCreatorPaymentAction } from "@/app/(creator)/shoots/[id]/payment-actions";
 
@@ -43,12 +41,6 @@ export function FundingPanel({ bookingId, houseName, pickupLabel, funding }: { b
   const agencyRow = funding.rows.find((r) => r.payer === "AGENCY");
   const needsLink = !!agencyRow && !agencyRow.paid;
 
-  // Money can arrive from somewhere else (the agency, a webhook), so look again while this page is open.
-  React.useEffect(() => {
-    if (funding.fullyFunded) return;
-    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 6000);
-    return () => clearInterval(t);
-  }, [funding.fullyFunded, router]);
   React.useEffect(() => setAgencyUrl(funding.agencyUrl), [funding.agencyUrl]);
 
   async function sendToAgency() {
@@ -74,7 +66,7 @@ export function FundingPanel({ bookingId, houseName, pickupLabel, funding }: { b
     if (c.mode === "simulated") { setBusy(null); return setTest(c); }
     try {
       await loadCheckoutScript();
-      const accent = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim(); // the token, not a hard-coded colour
+      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(); // the token, not a hard-coded colour
       new window.Razorpay!({
         key: c.keyId, order_id: c.orderId, amount: c.amountPaise, currency: "INR", name: "ShootStack", description: c.description, theme: { color: accent },
         handler: () => { toast.success("Payment received. Confirming with the bank..."); router.refresh(); },
@@ -95,48 +87,43 @@ export function FundingPanel({ bookingId, houseName, pickupLabel, funding }: { b
 
   const share = agencyUrl ? `Hi, could you fund the gear for my shoot? It takes a minute: ${agencyUrl}` : "";
   return (
-    <section aria-labelledby="fund-h" className="rounded-card border border-line bg-surface p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="fund-h" className="font-heading text-lg font-semibold">{funding.fullyFunded ? "Funded" : "Fund your shoot"}</h2>
-        <StatusPill status={funding.fullyFunded ? "FUNDED" : "AWAITING_PAYMENT"} />
+    <section aria-labelledby="fund-h" className="space-y-6 border-t border-ink pt-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="fund-h" className="mono font-normal text-fg-muted">{funding.fullyFunded ? "Funded" : "Fund your shoot"}</h2>
+        <StatusLabel status={funding.fullyFunded ? "FUNDED" : "AWAITING_PAYMENT"} />
       </div>
 
-      {funding.fullyFunded ? (
-        <p className="mt-2 text-ink-2" role="status">Everything is paid. {pickupLabel ? `Collect your gear on ${pickupLabel} from ${houseName}.` : `Collect your gear from ${houseName}.`}</p>
-      ) : <p className="mt-2 text-ink-2">Two payments confirm the booking. Your dates are held while you sort them.</p>}
+      {funding.fullyFunded
+        ? <p className="text-[17px] text-ink-2" role="status">Everything is paid. {pickupLabel ? `Collect your gear on ${pickupLabel} from ${houseName}.` : `Collect your gear from ${houseName}.`}</p>
+        : <p className="text-[17px] text-ink-2">Two payments confirm the order. Your dates are held while you sort them.</p>}
 
-      <ul className="mt-4 divide-y divide-line rounded-card border border-line text-sm">
+      <ul className="border-t border-line">
         {funding.rows.map((r) => (
-          <li key={r.kind} className="flex flex-wrap items-center justify-between gap-3 p-3">
-            <div><p className="font-medium">{r.kind === "RENTAL" ? "Rental" : "Security deposit"}</p>
-              <p className="text-xs text-ink-2">{r.kind === "DEPOSIT" ? "Paid by you, refunded after return" : r.payer === "AGENCY" ? "Paid by your agency" : "Paid by you"}</p></div>
-            <div className="flex items-center gap-3"><Odometer paise={r.amountPaise} className="font-semibold" /><StatusPill status={r.paid ? "PAID" : "PENDING"} /></div>
+          <li key={r.kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 gap-y-1 border-b border-line py-4">
+            <div><p className="text-[17px] font-medium">{r.kind === "RENTAL" ? "Rental" : "Security deposit"}</p>
+              <p className="mono text-fg-muted">{r.kind === "DEPOSIT" ? "Paid by you · refunded after return" : r.payer === "AGENCY" ? "Paid by your agency" : "Paid by you"}</p></div>
+            <div className="flex items-center gap-4"><Odometer paise={r.amountPaise} className="text-xl font-semibold" /><StatusLabel status={r.paid ? "PAID" : "PENDING"} /></div>
           </li>
         ))}
       </ul>
 
-      {funding.deposit && (
-        <div className="mt-4 flex items-center gap-4 rounded-card border border-line p-3">
-          <DepositRing size={96} tone="amber" heldPaise={funding.deposit.heldPaise - funding.deposit.deductedPaise} deductedPaise={funding.deposit.deductedPaise} totalPaise={funding.deposit.heldPaise} />
-          <div className="text-sm"><p className="font-medium">Deposit held safely</p><p className="text-ink-2">It comes back to you after the gear is checked in, minus anything agreed for damage.</p></div>
-        </div>
-      )}
+      {funding.deposit && <p className="mono text-fg-muted">Deposit held safely · {formatInr(funding.deposit.heldPaise - funding.deposit.deductedPaise)} · it comes back after the gear is checked in, minus anything agreed for damage</p>}
 
       {needsLink && (
-        <div className="mt-5 space-y-3">
-          <h3 className="text-sm font-medium">Rental, paid by your agency</h3>
+        <div className="space-y-3">
+          <h3 className="mono font-normal text-fg-muted">Rental, paid by your agency</h3>
           {!agencyUrl ? (
-            <Button loading={busy === "link"} onClick={sendToAgency}><Send size={16} strokeWidth={1.5} aria-hidden />Send to my agency</Button>
+            <Button loading={busy === "link"} onClick={sendToAgency}>Send to my agency</Button>
           ) : (
             <div className="space-y-3">
-              <div className="flex gap-2">
-                <input readOnly aria-label="Payment link for your agency" value={agencyUrl} onFocus={(e) => e.currentTarget.select()} className="min-h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-sunken px-3 font-mono text-xs text-ink" />
-                <Button onClick={copy} aria-label="Copy link">{copied ? <Check size={16} strokeWidth={1.5} aria-hidden /> : <Copy size={16} strokeWidth={1.5} aria-hidden />}{copied ? "Copied" : "Copy"}</Button>
+              <div className="flex gap-3">
+                <input readOnly aria-label="Payment link for your agency" value={agencyUrl} onFocus={(e) => e.currentTarget.select()} className="mono min-h-11 min-w-0 flex-1 border-0 border-b border-line-strong bg-transparent px-0 text-[12px] normal-case tracking-normal text-ink" />
+                <Button onClick={copy} aria-label="Copy link">{copied ? "Copied" : "Copy"}</Button>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <a href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong px-3 text-sm font-medium hover:bg-elevated"><MessageCircle size={16} strokeWidth={1.5} aria-hidden />WhatsApp<span className="sr-only"> (opens in a new tab)</span></a>
-                <a href={`mailto:?subject=${encodeURIComponent("Please fund my shoot")}&body=${encodeURIComponent(share)}`} className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong px-3 text-sm font-medium hover:bg-elevated"><Mail size={16} strokeWidth={1.5} aria-hidden />Email</a>
-                <a href={agencyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-medium text-iris-text underline-offset-4 hover:underline"><ExternalLink size={16} strokeWidth={1.5} aria-hidden />Preview what your agency sees<span className="sr-only"> (opens in a new tab)</span></a>
+              <div className="flex flex-wrap gap-x-6">
+                <a href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noopener noreferrer" className="link-draw mono inline-flex min-h-11 items-center">WhatsApp</a>
+                <a href={`mailto:?subject=${encodeURIComponent("Please fund my shoot")}&body=${encodeURIComponent(share)}`} className="link-draw mono inline-flex min-h-11 items-center">Email</a>
+                <a href={agencyUrl} target="_blank" rel="noopener noreferrer" className="link-draw mono inline-flex min-h-11 items-center">Open the page</a>
               </div>
             </div>
           )}
@@ -144,15 +131,15 @@ export function FundingPanel({ bookingId, houseName, pickupLabel, funding }: { b
       )}
 
       {owed.length > 0 && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <p className="text-sm text-ink-2">{owed.length > 1 ? "Rental and deposit" : "Security deposit"} · <span className="tnum font-medium text-ink">{formatInr(owedTotal)}</span></p>
-          <Button variant="primary" loading={busy === "pay"} onClick={pay}>{owed.length > 1 ? `Pay ${formatInr(owedTotal)}` : `Pay deposit ${formatInr(owedTotal)}`}</Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <p className="mono">{owed.length > 1 ? "Rental and deposit" : "Security deposit"} · <span className="tnum">{formatInr(owedTotal)}</span></p>
+          <Button variant="primary" size="lg" loading={busy === "pay"} onClick={pay}>{owed.length > 1 ? `Pay ${formatInr(owedTotal)}` : `Pay deposit ${formatInr(owedTotal)}`}</Button>
         </div>
       )}
 
       <Modal open={!!test} onOpenChange={(o) => !o && setTest(null)} title="Test payment" description="Razorpay is not connected here, so this test screen stands in for it. No money moves.">
-        <p className="tnum font-heading text-2xl font-semibold">{test ? formatInr(test.amountPaise) : ""}</p>
-        <div className="mt-4 flex justify-end gap-2"><Button onClick={() => setTest(null)}>Cancel</Button><Button variant="primary" loading={busy === "pay"} onClick={payTest}>Pay (test)</Button></div>
+        <p className="display tnum text-4xl">{test ? formatInr(test.amountPaise) : ""}</p>
+        <div className="mt-6 flex justify-end gap-3"><Button variant="ghost" onClick={() => setTest(null)}>Cancel</Button><Button variant="primary" loading={busy === "pay"} onClick={payTest}>Pay (test)</Button></div>
       </Modal>
     </section>
   );

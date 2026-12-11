@@ -14,7 +14,7 @@ export async function listPassports(houseId: string) {
 }
 
 export interface PassportEntryView {
-  id: string; kind: "HANDOVER" | "DEFECT" | "REPAIR"; at: string; bookingCode: string | null;
+  id: string; kind: "HANDOVER" | "DEFECT" | "REPAIR" | "TIP"; at: string; bookingCode: string | null;
   phase: "PICKUP" | "RETURN" | null; condition: "OK" | "DAMAGED" | null; renterName: string | null; notes: string | null; missing: string[];
   description: string | null; deductedPaise: number | null; photos: { path: string; url: string | null; shot: string | null }[];
 }

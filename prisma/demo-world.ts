@@ -129,3 +129,21 @@ export const figures = () => ({
   housesLive: HOUSES_LIVE,
   templates: Object.keys(TEMPLATES).length,
 });
+
+/** Four briefs a renter can pick instead of dropping their own. Written like the ones brands actually send. */
+export const DEMO_BRIEFS: { id: string; title: string; from: string; text: string }[] = [
+  { id: "product", title: "Aurora serum launch", from: "Aurora Skin · product",
+    text: `Aurora Skin: Vitamin C serum launch\nWe need a 2-day product shoot at a studio in Bengaluru for the launch of our new serum.\nLocation: Studio, Indiranagar, Bengaluru\nLighting: soft studio lighting, clean white sweep, glossy highlights on the bottle and texture shots\nDeliverables:\n- 3 reels, 30 seconds each\n- 12 hero stills for the product page\n- 1 unboxing video` },
+  { id: "interview", title: "Founder interview", from: "Northwind Labs · interview",
+    text: `Northwind Labs: founder interview series\nA one-day sit-down interview with our founder, with a short Q&A panel afterwards, at our office in Bengaluru.\nLight: natural window light, with a soft fill if the day is cloudy.\nClean lav audio matters more than anything. Quiet room, two angles.\nDeliverables: 1 long-form YouTube video, 4 cutdowns for Instagram` },
+  { id: "travel vlog", title: "Coorg weekend vlog", from: "Wanderly · travel vlog",
+    text: `Wanderly: Coorg weekend travel vlog\nA 3-day road trip vlog through Coorg: homestay, coffee estate walk, a sunrise hike, and sightseeing. Handheld and gimbal shots, a lot of walking.\nGolden hour and outdoor daylight, some low light at the homestay at night.\nDeliverables: 1 YouTube vlog, 3 reels, 2 shorts` },
+  { id: "food", title: "Cafe menu shoot", from: "Brew & Bake · food",
+    text: `Brew & Bake: new cafe menu\nA 1-day food shoot at our cafe in Koramangala, Bengaluru. We want the new menu plated and shot, the chef cooking, and the kitchen at work.\nLight: natural daylight from the big windows, moody low light for the evening dishes.\nDeliverables:\n- 8 plated dish stills\n- 2 reels showing the cooking\n- 1 menu video` },
+];
+
+/** The two people a demo can sign in as. Their numbers are inside the test range, so the fixed code works for them (in demo or development only). */
+export const DEMO_PERSONAS = {
+  renter: { phone: "+919000000011", label: "demo renter", name: "Ananya Rao" },
+  admin: { phone: "+919000000002", label: "demo admin", name: "Frame & Flare Rentals" },
+} as const;

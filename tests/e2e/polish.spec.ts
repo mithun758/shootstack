@@ -34,7 +34,7 @@ test.describe("notifications", () => {
     const cCtx = await browser.newContext(); const c = await cCtx.newPage();
     await signInAs(c, "CREATOR", { name: ana.name });
     const bell = c.getByRole("button", { name: /^Notifications/ });
-    await expect(c.getByRole("button", { name: "Notifications, 1 unread" })).toBeVisible();
+    await expect(c.getByRole("button", { name: "Alerts 1" })).toBeVisible();
     await c.keyboard.press("Tab"); // reachable by keyboard
     await bell.focus(); await c.keyboard.press("Enter");
     const drawer = c.getByRole("dialog", { name: "Notifications" });
@@ -50,7 +50,7 @@ test.describe("notifications", () => {
     await bell.click();
     await drawer.getByRole("link", { name: /Request approved/ }).click();
     await expect(c).toHaveURL(/\/shoots\/[0-9a-f-]{36}$/);
-    await expect(c.getByRole("button", { name: "Notifications" })).toBeVisible({ timeout: 60_000 }); // no unread left
+    await expect(c.getByRole("button", { name: /^Alerts$/ })).toBeVisible({ timeout: 60_000 }); // no unread left
     expect(await db.notification.count({ where: { userId: ana.id, channel: "IN_APP", readAt: null, type: "BOOKING_APPROVED" } })).toBe(0);
     await cCtx.close();
   });
@@ -310,11 +310,12 @@ test.describe("tracker and Now Shooting bar", () => {
     const tracker = p.getByRole("region", { name: "Where things stand" });
     await expect(tracker).toBeVisible();
     const steps = tracker.getByRole("list", { name: "Booking progress" }).getByRole("listitem");
-    await expect(steps).toHaveCount(6);
-    for (const [i, label] of ["Requested", "Approved", "Funded", "Picked up"].entries()) await expect(steps.nth(i)).toContainText(`${label}, done`);
+    await expect(steps).toHaveCount(7);
+    for (const [i, label] of ["Placed", "Approved", "Funded", "Picked up"].entries()) await expect(steps.nth(i)).toContainText(`${label}, done`);
     await expect(steps.nth(4)).toContainText("Returned, next");
     await expect(steps.nth(4)).toHaveAttribute("aria-current", "step");
-    await expect(steps.nth(5)).toContainText("Settled, not yet");
+    await expect(steps.nth(5)).toContainText("Inspected, not yet");
+    await expect(steps.nth(6)).toContainText("Settled, not yet");
     await expect(steps.nth(1)).toContainText(/\d{1,2} \w{3} \d{4} · \d{1,2}:\d{2}/);           // approved at a real time
     await expect(tracker.getByLabel(inr(1_000_000), { exact: true })).toBeVisible();                // rental
     await expect(tracker.getByLabel(inr(1_250_000), { exact: true })).toBeVisible();                // deposit
@@ -339,124 +340,7 @@ test.describe("tracker and Now Shooting bar", () => {
 // ───────────────────────── The five signature moments ─────────────────────────
 
 test.describe("signature moments", () => {
-  test("Kit Reveal: the total rolls up from ₹0 as the cards are dealt, the first time only", async ({ browser }) => {
-    test.setTimeout(300_000);
-    const [a, b] = await makeTestItems(2);
-    const ana = await makeCreator("ACTIVE", "Reveal");
-    const draft = await makeBooking({ creatorId: ana.id, itemIds: [a.id, b.id], depositPaise: 1_250_000 });
-    const ctx = await browser.newContext(); const p = await ctx.newPage();
-    await signInAs(p, "CREATOR", { name: ana.name });
-    const summary = p.getByRole("complementary", { name: "Kit summary" });
-    await p.goto(`/shoots/${draft.briefId}`);
-    await expect(summary.getByLabel("₹0", { exact: true }).first()).toBeVisible({ timeout: 8000 });         // starts at nothing
-    await expect(p.getByText("Product shoot brief")).toBeVisible();
-    await expect(summary.getByLabel(inr(2_500_000), { exact: true }).first()).toBeVisible({ timeout: 8000 });  // and rolls up to the real total
-    await expect(p.getByRole("button", { name: /^Remove / })).toHaveCount(2);
-
-    await p.reload();                                                                                    // seen once: it does not play again
-    await expect(summary.getByLabel(inr(2_500_000), { exact: true }).first()).toBeVisible();
-    await expect(summary.getByLabel("₹0", { exact: true })).toHaveCount(0);
-    await ctx.close();
-  });
-
-  test("with reduced motion, every moment shows its finished state straight away", async ({ browser }) => {
-    test.setTimeout(420_000);
-    const [a, b, c] = await makeTestItems(3);
-    const ana = await makeCreator("ACTIVE", "Calm");
-    const draft = await makeBooking({ creatorId: ana.id, itemIds: [a.id], depositPaise: 1_250_000 });
-    const funded = await makeFunded({ creatorId: ana.id, itemIds: [b.id] });
-    const settled = await makeFunded({ creatorId: ana.id, itemIds: [c.id], status: "PICKED_UP" });
-    await db.booking.update({ where: { id: settled.id }, data: { status: "SETTLED" } });
-    await db.deposit.update({ where: { bookingId: settled.id }, data: { status: "RELEASED", refundedPaise: 1_250_000, settledAt: new Date() } });
-
-    const ctx = await browser.newContext({ reducedMotion: "reduce" }); const p = await ctx.newPage();
-    await signInAs(p, "CREATOR", { name: ana.name });
-
-    await p.goto(`/shoots/${draft.briefId}`);                                    // 1 · Kit Reveal: never ₹0
-    const summary = p.getByRole("complementary", { name: "Kit summary" });
-    await expect(summary.getByLabel(inr(1_250_000), { exact: true }).first()).toBeVisible();
-    await expect(summary.getByLabel("₹0", { exact: true })).toHaveCount(0);
-
-    await p.goto(`/shoots/${funded.briefId}`);                                   // 2 · Booking Locked: already locked, never open
-    await expect(p.getByRole("status", { name: "Booking locked" })).toBeVisible();
-    await expect(p.locator(".lucide-lock")).toHaveCount(1);
-    await expect(p.locator(".lucide-lock-open")).toHaveCount(0);
-
-    await p.goto(`/shoots/${settled.briefId}`);                                  // 4 · Deposit Released: final figures at once
-    const fig = p.getByRole("figure", { name: `Deposit released: ${inr(1_250_000)} returned` });
-    await expect(fig).toBeVisible();
-    await expect(fig.getByLabel("₹0", { exact: true })).toBeVisible();
-    await expect(fig.getByLabel(inr(1_250_000), { exact: true })).toBeVisible();
-    await shot(p, "reduced-motion-1440");
-    await ctx.close();
-  });
-
-  test("Booking Locked: the lock springs shut and the booked days fill, once", async ({ browser }) => {
-    test.setTimeout(240_000);
-    const [item] = await makeTestItems(1);
-    const ana = await makeCreator("ACTIVE", "Locked");
-    const b = await makeFunded({ creatorId: ana.id, itemIds: [item.id] });
-    await db.booking.update({ where: { id: b.id }, data: { pickupAt: new Date(Date.now() + 86_400_000), returnAt: new Date(Date.now() + 4 * 86_400_000) } });
-    const ctx = await browser.newContext(); const p = await ctx.newPage();
-    await signInAs(p, "CREATOR", { name: ana.name });
-    await p.goto(`/shoots/${b.briefId}`);
-    const locked = p.getByRole("status", { name: "Booking locked" });
-    await expect(locked).toBeVisible();
-    await p.waitForSelector(".lucide-lock-open", { state: "attached", timeout: 8000 });    // it starts open...
-    await expect(p.locator(".lucide-lock-open")).toHaveCount(0, { timeout: 8000 });         // ...and shuts
-    await expect(locked.locator(".lucide-lock")).toHaveCount(1);
-    await expect(locked.getByRole("list", { name: /Booked days, 4/ }).getByRole("listitem")).toHaveCount(4);
-    await shot(p, "booking-locked-1440");
-    expect(await seriousAxe(p)).toEqual([]);
-    await p.reload();                                                                         // the second visit is calm
-    await expect(p.locator(".lucide-lock-open")).toHaveCount(0);
-    await expect(p.locator(".lucide-lock")).toHaveCount(1);
-    await ctx.close();
-  });
-
-  test("Deposit Released: the ring fills as the held amount rolls to ₹0, and a deduction opens its breakdown by itself", async ({ browser }) => {
-    test.setTimeout(360_000);
-    const [a, b] = await makeTestItems(2);
-    const ana = await makeCreator("ACTIVE", "Released");
-    const clean = await makeFunded({ creatorId: ana.id, itemIds: [a.id], status: "PICKED_UP" });
-    await db.booking.update({ where: { id: clean.id }, data: { status: "SETTLED" } });
-    await db.deposit.update({ where: { bookingId: clean.id }, data: { status: "RELEASED", refundedPaise: 1_250_000, settledAt: new Date() } });
-    const split = await makeFunded({ creatorId: ana.id, itemIds: [b.id], status: "PICKED_UP" });
-    await db.booking.update({ where: { id: split.id }, data: { status: "SETTLED" } });
-    await db.deposit.update({ where: { bookingId: split.id }, data: { status: "PARTIALLY_DEDUCTED", deductedPaise: 200_000, refundedPaise: 1_050_000, settledAt: new Date() } });
-    await db.damageConcern.create({ data: { bookingId: split.id, status: "SETTLED", settledAt: new Date(), lines: [{ itemId: b.id, description: "Scratch across the front element", amountPaise: 200_000, evidencePaths: [] }], finalLines: [{ itemId: b.id, amountPaise: 200_000 }] } });
-
-    const ctx = await browser.newContext(); const p = await ctx.newPage();
-    await signInAs(p, "CREATOR", { name: ana.name });
-
-    await p.goto(`/shoots/${clean.briefId}`);
-    const fig = p.getByRole("figure", { name: `Deposit released: ${inr(1_250_000)} returned` });
-    await expect(fig).toBeVisible();
-    await expect(fig.getByLabel(inr(1_250_000), { exact: true }).first()).toBeVisible({ timeout: 6000 });  // held at the start...
-    await expect(fig.getByLabel("₹0", { exact: true }).first()).toBeVisible({ timeout: 6000 });             // ...rolls to nothing
-    await expect(fig.getByText("Returned to you")).toBeVisible();
-    await expect(fig.getByLabel(inr(1_250_000), { exact: true }).first()).toBeVisible();
-    await shot(p, "deposit-released-1440");
-    await expect(p.getByRole("dialog")).toHaveCount(0);                                                     // a clean release has no breakdown to open
-
-    await p.goto(`/shoots/${split.briefId}`);
-    const dlg = p.getByRole("dialog", { name: "Where your deposit went" });
-    await expect(dlg).toBeVisible({ timeout: 15_000 });                                                     // opens by itself, after the split
-    await expect(dlg.getByText("Concern raised on " + b.name)).toBeVisible();
-    await expect(dlg.getByText("Scratch across the front element")).toBeVisible();
-    await expect(dlg.getByText(inr(200_000)).first()).toBeVisible();
-    await expect(dlg.getByText(inr(1_050_000)).first()).toBeVisible();
-    await shot(p, "deposit-split-breakdown-1440", { overlay: true });
-    expect(await seriousAxe(p)).toEqual([]);
-    await dlg.getByRole("button", { name: "Got it" }).click();
-    await p.reload();
-    await expect(p.getByRole("figure", { name: new RegExp(`Deposit settled: ${inr(1_050_000)} returned, ${inr(200_000)} deducted`) })).toBeVisible();
-    await expect(p.getByRole("dialog")).toHaveCount(0);                                                     // and it does not open again
-    await p.getByRole("button", { name: "See the breakdown" }).click();                                      // but it can always be reopened
-    await expect(p.getByRole("dialog", { name: "Where your deposit went" })).toBeVisible();
-    await ctx.close();
-  });
-
+  // Kit Reveal, Booking Locked and Deposit Released were replaced by the redesigned renter flow: see renter.spec.ts.
   test("Handover Scan: corners snap tight and the phone buzzes for 30 ms on a match, the frame shakes on a mismatch", async ({ browser }) => {
     test.setTimeout(180_000);
     const ctx = await browser.newContext();

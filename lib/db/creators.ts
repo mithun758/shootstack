@@ -6,7 +6,7 @@ import { BUCKETS, storage } from "@/lib/services/storage";
 import { DOC_MAX_BYTES, sniffDocument } from "@/lib/validation/creator";
 import { bookingEligibility } from "@/lib/domain/eligibility";
 import type { Result } from "./bookings";
-import { notifyAll } from "@/lib/services/notifications";
+import { emit } from "@/lib/services/emit";
 import type { SessionUser } from "@/lib/auth/session";
 
 const fail = (message: string, field?: string): { ok: false; message: string; field?: string } => ({ ok: false, message, field });
@@ -36,6 +36,7 @@ export async function createCreatorAccount(input: { name: string; dob: Date; pho
       data: { id: userId, phone: input.phone, role: "CREATOR", whatsappOptIn: input.whatsappOptIn === true, creator: { create: { name: input.name, dob: input.dob, socialHandle: input.socialHandle, idDocumentPath: doc.path, kycStatus: "PENDING" } } },
     });
     await db.auditLog.create({ data: { actorId: user.id, action: "creator.signup", entity: "CreatorProfile", entityId: user.id } });
+    await db.$transaction((tx) => emit(tx, "renter.signed_up", { renterId: user.id, renterName: input.name })); // every house admin sees the new row, and the badge
     return { ok: true as const, userId: user.id };
   } catch (e) {
     await storage.remove(BUCKETS.idDocuments, [doc.path]).catch(() => {});
@@ -66,11 +67,31 @@ export async function listKycQueue() {
   return rows.map((r) => ({ userId: r.userId, name: r.name, handle: r.socialHandle, phone: r.user.phone, dob: r.dob, createdAt: r.user.createdAt, idUrl: r.idDocumentPath ? urls[r.idDocumentPath] ?? null : null, idIsPdf: r.idDocumentPath?.endsWith(".pdf") ?? false }));
 }
 
-export async function decideKyc(ops: SessionUser, creatorId: string, decision: "ACTIVE" | "REJECTED"): Promise<Result> {
-  if (ops.role !== "OPS") return fail("You do not have access to do that.");
-  const r = await db.creatorProfile.updateMany({ where: { userId: creatorId, kycStatus: "PENDING" }, data: { kycStatus: decision, kycReviewedBy: ops.id } });
-  if (r.count !== 1) return fail("That account has already been reviewed.");
-  await db.auditLog.create({ data: { actorId: ops.id, action: decision === "ACTIVE" ? "kyc.activate" : "kyc.reject", entity: "CreatorProfile", entityId: creatorId } });
-  await notifyAll(db, [{ userId: creatorId, type: decision === "ACTIVE" ? "KYC_ACTIVE" : "KYC_REJECTED", payload: { href: "/shoots" } }]);
+export async function decideKyc(actor: SessionUser, creatorId: string, decision: "ACTIVE" | "REJECTED", reason?: string): Promise<Result> {
+  // Platform ops and house admins check IDs. Nobody else can.
+  if (actor.role !== "OPS" && actor.role !== "HOUSE_ADMIN") return fail("You do not have access to do that.");
+  if (decision === "REJECTED" && !(reason ?? "").trim()) return fail("Say why, so they know what to fix.");
+  return db.$transaction(async (tx) => {
+    const r = await tx.creatorProfile.updateMany({ where: { userId: creatorId, kycStatus: "PENDING" }, data: { kycStatus: decision, kycReviewedBy: actor.id, kycRejectionReason: decision === "REJECTED" ? reason!.trim().slice(0, 300) : null } });
+    if (r.count !== 1) return fail("That account has already been reviewed.");
+    await tx.auditLog.create({ data: { actorId: actor.id, action: decision === "ACTIVE" ? "kyc.activate" : "kyc.reject", entity: "CreatorProfile", entityId: creatorId, after: decision === "REJECTED" ? { reason: reason!.trim() } : undefined } });
+    await emit(tx, decision === "ACTIVE" ? "kyc.approved" : "kyc.rejected", { renterId: creatorId }, decision === "REJECTED" ? { reason: reason!.trim() } : {});
+    return { ok: true as const };
+  });
+}
+
+/** A rejected renter sends a new ID. It goes back to PENDING, the reason is cleared, and the admins see a new row. */
+export async function resubmitId(user: SessionUser, file: File): Promise<Result> {
+  if (user.role !== "CREATOR" || !user.creator) return fail("You do not have access to do that.");
+  if (user.creator.kycStatus !== "REJECTED") return fail("Your ID is already with us.");
+  const doc = await storeDocument(BUCKETS.idDocuments, user.id, file);
+  if (!doc.ok) return fail(doc.message);
+  const old = user.creator.idDocumentPath;
+  await db.$transaction(async (tx) => {
+    await tx.creatorProfile.update({ where: { userId: user.id }, data: { idDocumentPath: doc.path, kycStatus: "PENDING", kycRejectionReason: null, kycReviewedBy: null } });
+    await tx.auditLog.create({ data: { actorId: user.id, action: "kyc.resubmit", entity: "CreatorProfile", entityId: user.id } });
+    await emit(tx, "renter.signed_up", { renterId: user.id, renterName: user.creator!.name });
+  });
+  if (old) await storage.remove(BUCKETS.idDocuments, [old]).catch(() => {});
   return { ok: true };
 }

@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth/guards";
 import { houseOptionsForKit, listKitQueue } from "@/lib/db/bookings";
 import { BUCKETS, storage } from "@/lib/services/storage";
 import { KitQueue } from "@/components/ops/kit-queue";
@@ -5,6 +6,7 @@ import { KitQueue } from "@/components/ops/kit-queue";
 export const metadata = { title: "Kit queue · ShootStack" };
 
 export default async function KitQueuePage() {
+  await requireRole("OPS");
   const briefs = await listKitQueue();
   const types = [...new Set(briefs.map((b) => b.shootType))];
   const [options, urls] = await Promise.all([

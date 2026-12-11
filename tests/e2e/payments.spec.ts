@@ -26,7 +26,7 @@ test("the creator funds the shoot themselves: one payment covers rental and depo
 
   await signInAs(page, "CREATOR", { name: creator.name });
   await page.goto(`/shoots/${b.briefId}`);
-  await expect(page.getByRole("heading", { name: "Fund your shoot" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fund your shoot", exact: true })).toBeVisible();
   await expect(page.getByText("Paid by you", { exact: true })).toBeVisible();             // the rental is theirs this time
   await expect(page.getByRole("button", { name: "Send to my agency" })).toHaveCount(0);       // no agency step
   await expect(page.getByRole("button", { name: `Pay ${inr(rental + deposit)}` })).toBeVisible();
@@ -39,7 +39,7 @@ test("the creator funds the shoot themselves: one payment covers rental and depo
   await expect(dlg.getByText(inr(rental + deposit))).toBeVisible();
   await shot(page, "test-payment-modal-1440");
   await dlg.getByRole("button", { name: "Pay (test)" }).click();
-  await expect(page.getByRole("heading", { name: "Funded" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Funded", exact: true })).toBeVisible();
   const done = await db.booking.findUniqueOrThrow({ where: { id: b.id }, include: { payments: true, deposit: true } });
   expect(done.status).toBe("FUNDED");
   expect(done.payments).toHaveLength(2);
@@ -62,7 +62,7 @@ test("the public pay page: ready, funded, no longer active and unknown, each pla
   const res = await p.goto(`http://localhost:3100/pay/${open}`);
   expect(res?.status()).toBe(200);
   await expect(p).toHaveURL(new RegExp(`/pay/${open}$`));
-  await expect(p.getByRole("heading", { name: `Fund ${creator.name}'s shoot` })).toBeVisible();
+  await expect(p.getByRole("heading", { name: `Fund ${creator.name}\u2019s shoot.` })).toBeVisible();
   expect(await p.locator('meta[name="robots"]').getAttribute("content")).toContain("noindex");
   expect(await p.locator('meta[name="referrer"]').getAttribute("content")).toBe("no-referrer");
   await expect(p.getByLabel(inr(1_000_000), { exact: true })).toBeVisible();
@@ -70,13 +70,13 @@ test("the public pay page: ready, funded, no longer active and unknown, each pla
   await expect(p.getByRole("button", { name: "Fund shoot" })).toBeVisible();
 
   await p.goto(`http://localhost:3100/pay/${paid}`);
-  await expect(p.getByRole("heading", { name: "This shoot is funded" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "This shoot is funded." })).toBeVisible();
   await expect(p.getByRole("button", { name: "Fund shoot" })).toHaveCount(0);
   expect(await seriousAxe(p)).toEqual([]);
   await shot(p, "pay-page-funded-1440");
 
   await p.goto(`http://localhost:3100/pay/${gone}`);
-  await expect(p.getByRole("heading", { name: "This link is no longer active" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "This link is no longer active." })).toBeVisible();
   await expect(p.getByText(`Ask ${creator.name} to send you a new one.`)).toBeVisible();
   expect(await seriousAxe(p)).toEqual([]);
   for (const [n, w, h] of sizes) { await p.setViewportSize({ width: w, height: h }); await shot(p, `pay-page-inactive-${n}`); await noOverflow(p, `inactive ${n}`); }

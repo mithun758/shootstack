@@ -25,7 +25,8 @@ export function NotificationBell({ className }: { className?: string }) {
     const tick = () => { if (document.visibilityState === "visible") unreadCountAction().then((n) => live && setCount(n)).catch(() => {}); };
     tick();
     const t = setInterval(tick, 45_000);
-    return () => { live = false; clearInterval(t); };
+    window.addEventListener("ss:live", tick); // the live check found something changed: look at the count now
+    return () => { live = false; clearInterval(t); window.removeEventListener("ss:live", tick); };
   }, []);
 
   const load = React.useCallback(async () => {
@@ -41,14 +42,14 @@ export function NotificationBell({ className }: { className?: string }) {
   const Icon = count > 0 ? BellRing : Bell;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={count > 0 ? `Notifications, ${count} unread` : "Notifications"}
-        className={cn("relative flex size-11 items-center justify-center rounded-control text-ink-2 transition-colors hover:bg-elevated hover:text-ink", className)}>
-        <Icon size={20} strokeWidth={1.5} aria-hidden />
-        {count > 0 && <span aria-hidden className="tnum absolute right-1 top-1 flex min-w-[18px] items-center justify-center rounded-full bg-iris px-1 text-[11px] font-semibold leading-[18px] text-iris-on">{count > 9 ? "9+" : count}</span>}
+      <button type="button" onClick={() => setOpen(true)} aria-label={count > 0 ? `Alerts ${count > 9 ? "9+" : count}` : "Alerts"}
+        className={cn("mono flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-b border-transparent text-ink-2 transition-colors duration-[var(--t-fast)] hover:border-accent hover:text-accent", className)}>
+        <Icon size={16} strokeWidth={1.5} aria-hidden className="sm:hidden" />
+        <span><span className="hidden sm:inline">Alerts </span>{count > 0 && <span className="tnum text-accent">{count > 9 ? "9+" : count}</span>}</span>
       </button>
       <Drawer open={open} onOpenChange={setOpen} title="Notifications" description={count > 0 ? `${count} unread` : "You are all caught up."}>
         <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3 rounded-card border border-line p-3">
+          <div className="flex items-center justify-between gap-3 border-y border-line py-3">
             <div className="min-w-0"><p id="wa-label" className="text-sm font-medium">WhatsApp updates</p><p id="wa-hint" className="text-xs text-ink-2">We message the number on your account. Turn this off any time.</p></div>
             <button type="button" role="switch" aria-checked={whatsapp} aria-labelledby="wa-label" aria-describedby="wa-hint" onClick={toggle} className="flex min-h-11 shrink-0 items-center gap-3">
               <span className="mono w-7 text-right">{whatsapp ? "On" : "Off"}</span>
@@ -58,12 +59,12 @@ export function NotificationBell({ className }: { className?: string }) {
           </div>
           {count > 0 && <div className="flex justify-end"><Button variant="ghost" onClick={readAll}>Mark all as read</Button></div>}
           {items === null ? <div className="space-y-2" aria-hidden><Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" /></div>
-            : items.length === 0 ? <p className="rounded-card border border-dashed border-line-strong p-6 text-center text-ink-2">Nothing yet. Updates about your bookings will show up here.</p>
+            : items.length === 0 ? <p className="border-y border-line py-8 text-ink-2">Nothing yet. Updates about your bookings will show up here.</p>
             : (
-              <ul className="space-y-2">
+              <ul className="border-t border-line">
                 {items.map((n) => (
                   <li key={n.id}>
-                    <Link href={n.href} onClick={() => readOne(n.id)} className={cn("flex min-h-[64px] gap-3 rounded-card border p-3 transition-colors hover:bg-elevated", n.read ? "border-line" : "border-line-strong bg-surface")}>
+                    <Link href={n.href} onClick={() => readOne(n.id)} className={cn("flex min-h-[64px] gap-3 border-b border-line py-3 transition-colors duration-[var(--t-fast)] hover:bg-sunken", !n.read && "border-l-2 border-l-[var(--fg-accent)] pl-3")}>
                       <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: n.read ? "transparent" : TONE[n.tone], border: n.read ? "1px solid var(--border-strong)" : "none" }} />
                       <span className="min-w-0">
                         <span className={cn("block text-sm", n.read ? "text-ink-2" : "font-medium text-ink")}>{n.title}{!n.read && <span className="sr-only"> (unread)</span>}</span>

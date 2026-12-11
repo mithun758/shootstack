@@ -48,7 +48,7 @@ test("a creator cannot open another creator's shoot: 404, and none of it in the 
   await octx.close();
 });
 
-test("the wrong role is turned away from a shoot and from a passport without being shown either", async ({ browser }) => {
+test("the wrong role gets a 404 for a shoot and for a passport, and sees neither", async ({ browser }) => {
   test.setTimeout(180_000);
   const [item] = await freeItems(1, 6);
   const owner = await makeCreator("ACTIVE", "Owner");
@@ -56,11 +56,11 @@ test("the wrong role is turned away from a shoot and from a passport without bei
 
   const house = await (await browser.newContext()).newPage(); await signInAs(house, "HOUSE_ADMIN");
   const r1 = await asked(signedIn(house), `/shoots/${b.briefId}`);
-  expect([307, 308, 303, 302, 404]).toContain(r1.status); expectNone(r1, [owner.name, b.code]);
+  expect(r1.status).toBe(404); expectNone(r1, [owner.name, b.code]);
 
   const creator = await (await browser.newContext()).newPage(); await signInAs(creator, "CREATOR", { name: owner.name });
   const r2 = await asked(signedIn(creator), `/passports/${item.id}`);
-  expect([307, 308, 303, 302, 404]).toContain(r2.status); expectNone(r2, [item.name, item.serial]);
+  expect(r2.status).toBe(404); expectNone(r2, [item.name, item.serial]);
 
   const out = await browser.newContext(); // signed out
   const r3 = await asked(out.request, `/shoots/${b.briefId}`);

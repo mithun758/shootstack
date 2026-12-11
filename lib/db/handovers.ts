@@ -1,3 +1,5 @@
+import { announce } from "@/lib/services/live";
+import { scope } from "@/lib/events";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "./client";
@@ -142,6 +144,7 @@ export async function confirmHandover(user: SessionUser, i: HandoverInput): Prom
         },
       });
 
+      await announce(tx, [scope.user(booking.creatorId), scope.house(booking.houseId)]); // each scanned item shows up for the renter as it happens
       const handedOver = await tx.handover.findMany({ where: { type: i.phase, bookingItem: { bookingId: booking.id, lineStatus: "APPROVED" } }, select: { bookingItemId: true, scannedAt: true, bookingItem: { select: { dayRatePaise: true } } } });
       const approvedLines = booking.items.filter((l) => l.lineStatus === "APPROVED");
       const done = approvedLines.every((l) => handedOver.some((x) => x.bookingItemId === l.id));

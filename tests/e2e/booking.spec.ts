@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
-import { PNG, clickDate, cleanup, db, freeItems, makeBooking, makeCreator, noOverflow, seriousAxe, signInAs, sizes, uniquePhone } from "./helpers";
+import { PNG, clickDate, cleanup, db, freeItems, makeBooking, makeCreator, noOverflow, seriousAxe, signInAs, sizes, TEST_CODE, uniquePhone } from "./helpers";
 
 const SHOTS = "screenshots/milestone-3";
 const shot = async (page: import("@playwright/test").Page, name: string) => {
@@ -10,14 +10,6 @@ const shot = async (page: import("@playwright/test").Page, name: string) => {
   const dir = /^(funding-panel|pay-page|funded|creator-deposits|house-deposits)/.test(name) ? "screenshots/milestone-4" : SHOTS;
   await page.screenshot({ path: `${dir}/${name}.png`, fullPage: !overlay });
 };
-/** Pages with a fixed bottom bar are captured at viewport size, at the top and scrolled to the end, as a person would see them. */
-async function shotViewport(page: import("@playwright/test").Page, name: string) {
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: `${SHOTS}/${name}.png` });
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${SHOTS}/${name}-end.png` });
-}
 
 test.beforeAll(async () => { fs.mkdirSync(SHOTS, { recursive: true }); fs.mkdirSync("screenshots/milestone-4", { recursive: true }); await cleanup(); });
 test.afterEach(async () => { await cleanup(); });
@@ -60,7 +52,9 @@ test("acceptance 1: sign up as PENDING, cannot book, ops activates, creator can 
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Use a JPEG, PNG, WebP or PDF file")).toBeVisible();
 
-  // valid sign-up lands on shoots as PENDING
+  // valid sign-up lands on shoots as PENDING; the number is proved with a code first
+  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByLabel("One-time code").fill(TEST_CODE);
   await page.locator('input[type="file"]').setInputFiles({ name: "id.png", mimeType: "image/png", buffer: PNG });
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL(/\/shoots$/);
@@ -73,7 +67,7 @@ test("acceptance 1: sign up as PENDING, cannot book, ops activates, creator can 
   expect(pub.status()).not.toBe(200); // private bucket
 
   // cannot book: the button is inert and the page is closed to them
-  await expect(page.getByText("New shoot").first()).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByText("Start a shoot · after verification")).toHaveAttribute("aria-disabled", "true");
   await page.goto("/new-shoot");
   await expect(page).toHaveURL(/\/shoots$/);
   await shot(page, "creator-pending-1440");
@@ -112,11 +106,11 @@ test("acceptance 1: sign up as PENDING, cannot book, ops activates, creator can 
   // and now they can book
   await page.reload();
   await expect(page.getByText("We are checking your ID")).toHaveCount(0);
-  await page.getByRole("link", { name: "New shoot" }).click();
-  await expect(page.getByRole("heading", { name: "What are you shooting?" })).toBeVisible();
+  await page.getByRole("link", { name: "Start a shoot" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Drop the brief." })).toBeVisible();
 });
 
-test("brief to approved booking: brief, ops kit, edit cart, dates and funding, house approves with A", async ({ page, browser }) => {
+test("brief to approved order: brief, kit, edit cart, dates and funding, house approves with A", async ({ page, browser }) => {
   test.setTimeout(900_000);
   const creator = await makeCreator("ACTIVE", "Journey");
 
@@ -125,64 +119,47 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   await page.goto("/shoots");
   await expect(page.getByText("No shoots yet")).toBeVisible();
   await shot(page, "shoots-empty-1440");
-  await page.getByRole("link", { name: "New shoot" }).click();
-  await page.getByRole("button", { name: "Send to our team" }).click();
-  await expect(page.getByText("Choose a shoot type")).toBeVisible();
+  await page.getByRole("link", { name: "Start a shoot" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Drop the brief." })).toBeVisible();
+  await page.getByRole("button", { name: "Read the brief" }).click();
+  await expect(page.getByText("Drop a PDF, paste the brief, or choose a demo brief to start.")).toBeVisible();
   for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await shot(page, `new-shoot-${n}`); await noOverflow(page, `new shoot ${n}`); }
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await seriousAxe(page)).toEqual([]);
-  await page.getByText("Product", { exact: true }).click();
-  await page.getByLabel("Notes (optional)").fill("Two day product shoot in Indiranagar");
-  await page.getByRole("button", { name: "Send to our team" }).click();
-  await page.waitForURL(/\/shoots\/[0-9a-f-]{36}$/);
-  const shootUrl = page.url();
-  await expect(page.getByRole("heading", { name: "We are building your kit" })).toBeVisible();
-  await expect(page.getByText("Building kit")).toBeVisible();
-  for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await shot(page, `shoot-waiting-${n}`); await noOverflow(page, `waiting ${n}`); }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  expect(await seriousAxe(page)).toEqual([]);
+  await page.getByLabel("Or paste the words of it").fill("Two day product shoot in Indiranagar, Bengaluru. Soft studio lighting. Deliverables: 3 reels, 12 stills.");
+  await page.getByRole("button", { name: "Read the brief" }).click();
 
-  // 2 · Ops builds the kit from the template and sends it
-  const opsCtx = await browser.newContext();
-  const ops = await opsCtx.newPage();
-  await signInAs(ops, "OPS");
-  await ops.goto("/kit-queue");
-  await ops.getByRole("button", { name: new RegExp(`Product shoot for ${creator.name}`) }).click();
-  const drawer = ops.getByRole("dialog");
-  await expect(drawer.getByText("Two day product shoot in Indiranagar")).toBeVisible();
-  const picked = drawer.getByRole("checkbox", { checked: true });
-  expect(await picked.count()).toBeGreaterThanOrEqual(5); // 1 camera + 2 lenses + 3 lights, as far as the house can cover
-  await ops.setViewportSize({ width: 1440, height: 900 }); await shot(ops, "kit-queue-drawer-1440");
-  await ops.setViewportSize({ width: 360, height: 740 }); await shot(ops, "kit-queue-drawer-360");
-  await ops.setViewportSize({ width: 1440, height: 900 });
-  expect(await seriousAxe(ops)).toEqual([]);
-  await drawer.getByRole("button", { name: "Send kit to creator" }).click();
-  await expect(ops.getByText(`Kit sent to ${creator.name}`)).toBeVisible();
-  await expect(ops.getByText("No briefs waiting")).toBeVisible();
-  await opsCtx.close();
+  // 2 · The brief is read, and a kit is built from it with no one in the way
+  await page.waitForURL(/\/shoots\/[0-9a-f-]{36}\?reading=1$/);
+  const shootUrl = page.url().split("?")[0];
+  await expect(page.getByRole("heading", { level: 1, name: "Reading." })).toBeVisible();
+  await expect(page.locator('[data-field="days"]')).toContainText("2 days");
+  await expect(page.locator('[data-field="location"]')).toContainText("Bengaluru");
+  await page.getByRole("button", { name: "See your kit" }).click({ timeout: 30_000 });
 
-  // 3 · Creator reviews the kit and edits the cart; the summary tracks every change
-  await page.goto(shootUrl);
-  await expect(page.getByRole("heading", { name: "Review your kit" })).toBeVisible();
+  // 3 · Creator reviews the kit and edits the cart; the figures track every change
+  await expect(page.getByRole("heading", { level: 1, name: "Your kit." })).toBeVisible();
   const booking = await db.booking.findFirstOrThrow({ where: { creatorId: creator.id }, include: { items: { include: { item: true } } } });
   expect(booking.status).toBe("DRAFT");
-  const summary = page.getByRole("complementary", { name: "Kit summary" });
+  expect(booking.items.length).toBeGreaterThanOrEqual(5); // 1 camera + 2 lenses + 3 lights, as far as the house can cover
+  expect(await db.auditLog.count({ where: { entityId: booking.id, action: "kit.auto" } })).toBe(1);
   const deposit = (lines: { depositPaise: number }[]) => lines.reduce((s, l) => s + l.depositPaise, 0);
   const inr = (p: number) => `₹${new Intl.NumberFormat("en-IN").format(p / 100)}`;
-  await expect(summary.getByLabel(inr(deposit(booking.items)), { exact: true }).first()).toBeVisible();
-  await expect(summary.getByText("Choose dates").first()).toBeVisible(); // no rental or total before dates
-  for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); await (n === "360" ? shotViewport(page, `kit-review-${n}`) : shot(page, `kit-review-${n}`)); await noOverflow(page, `kit ${n}`); }
+  const figure = (p: number) => page.locator("span.fig").getByLabel(inr(p), { exact: true }).or(page.locator(`span.fig[aria-label="${inr(p)}"]`)).first();
+  await expect(figure(deposit(booking.items))).toBeVisible();
+  for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); await shot(page, `kit-review-${n}`); await noOverflow(page, `kit ${n}`); }
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await seriousAxe(page)).toEqual([]);
 
   const first = booking.items[0];
   await page.getByRole("button", { name: `Remove ${first.item.name}` }).click();
-  await expect(summary.getByLabel(inr(deposit(booking.items.slice(1))), { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: `Add more from` }).click();
+  await expect(figure(deposit(booking.items.filter((l) => l.id !== first.id)))).toBeVisible();
+  await page.getByRole("button", { name: /^Add more from/ }).click();
   await page.getByRole("button", { name: `Add ${first.item.name}` }).click(); // a removed item can be put back
-  await expect(summary.getByLabel(inr(deposit(booking.items)), { exact: true }).first()).toBeVisible();
+  await expect(figure(deposit(booking.items))).toBeVisible();
+  await expect(page.locator("section[aria-labelledby='kit-h']")).toHaveAttribute("data-saving", "false", { timeout: 60_000 });
   await page.getByRole("button", { name: "Continue to dates" }).click();
-  await expect(page.getByRole("heading", { name: "Dates and funding" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Pick the days." })).toBeVisible();
 
   // 4 · Dates and funding. Return must be after pickup; totals appear once dates are chosen.
   const pickup = new Date(); pickup.setDate(pickup.getDate() + 40);
@@ -190,22 +167,22 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   await clickDate(page, pickup);
   await clickDate(page, pickup); // tapping the pickup day again does not make a zero day rental
   await expect(page.getByText("Now choose your return date.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Request booking" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Place order" })).toBeDisabled();
   await clickDate(page, ret);
   await expect(page.getByText(/Pickup .* Return .* 2 days/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Request booking" })).toBeDisabled(); // funding not chosen yet
-  await page.getByText("Send to my agency").click();
-  await expect(page.getByRole("button", { name: "Request booking" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Place order" })).toBeDisabled(); // funding not chosen yet
+  await page.getByText("Send to my agency", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Place order" })).toBeEnabled();
   const items = await db.bookingItem.findMany({ where: { bookingId: booking.id } });
   const rental = items.reduce((s, l) => s + l.dayRatePaise * 2, 0);
-  await expect(summary.getByLabel(inr(rental), { exact: true }).first()).toBeVisible();
-  await expect(summary.getByLabel(inr(rental + deposit(items)), { exact: true }).first()).toBeVisible();
-  for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); await (n === "360" ? shotViewport(page, `dates-funding-${n}`) : shot(page, `dates-funding-${n}`)); await noOverflow(page, `dates ${n}`); }
+  const totals = page.getByRole("term").filter({ hasText: "Rental" }).locator("xpath=..");
+  await expect(totals.getByLabel(inr(rental), { exact: true })).toBeVisible();
+  await expect(figure(rental + deposit(items))).toBeVisible();
+  for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500); await shot(page, `dates-funding-${n}`); await noOverflow(page, `dates ${n}`); }
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await seriousAxe(page)).toEqual([]);
-  await page.getByRole("button", { name: "Request booking" }).click();
-  await expect(page.getByText("Request sent").first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Request sent" })).toBeVisible();
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Order placed." })).toBeVisible({ timeout: 30_000 });
   const submitted = await db.booking.findUniqueOrThrow({ where: { id: booking.id } });
   expect(submitted.status).toBe("PENDING_APPROVAL");
   expect(submitted.fundingMode).toBe("AGENCY");
@@ -223,7 +200,7 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   await signInAs(house, "HOUSE_ADMIN");
   await house.goto("/inbox");
   await expect(house.getByRole("button", { name: new RegExp(creator.name) })).toBeVisible();
-  await expect(house.getByText("Available").first()).toBeVisible(); // availability beside each item
+  await expect(house.getByText("Free", { exact: true }).first()).toBeVisible(); // availability beside each item
   for (const [n, w, h] of sizes) { await house.setViewportSize({ width: w, height: h }); await shot(house, `inbox-${n}`); await noOverflow(house, `inbox ${n}`); }
   await house.setViewportSize({ width: 1440, height: 900 });
   expect(await seriousAxe(house)).toEqual([]);
@@ -238,22 +215,22 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
 
   // the creator sees it
   await page.goto(shootUrl);
-  await expect(page.getByText("approved your request")).toBeVisible();
+  await expect(page.getByText("approved your order")).toBeVisible();
   await shot(page, "request-approved-1440");
 
   // ───── Acceptance 3, second half: the agency pays through the link, the creator pays the deposit, the booking is FUNDED ─────
   const rentalPaise = rental; // approved quote
   const depositPaise = deposit(items);
-  await expect(page.getByRole("heading", { name: "Fund your shoot" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fund your shoot", exact: true })).toBeVisible();
   await expect(page.getByText("Paid by your agency", { exact: true })).toBeVisible();
-  await expect(page.getByText("Paid by you, refunded after return", { exact: true })).toBeVisible();
+  await expect(page.getByText("Paid by you · refunded after return", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: `Pay deposit ${inr(depositPaise)}` })).toBeVisible(); // the creator is asked for the deposit only
   await expect(page.getByRole("button", { name: /^Pay ₹/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Send to my agency" }).click();
   await expect(page.getByLabel("Payment link for your agency")).toBeVisible();
   const payUrl = await page.getByLabel("Payment link for your agency").inputValue();
   expect(payUrl).toMatch(/\/pay\/[A-Za-z0-9_-]{32}$/);
-  await expect(page.getByRole("link", { name: /Preview what your agency sees/ })).toHaveAttribute("href", payUrl);
+  await expect(page.getByRole("link", { name: "Open the page" })).toHaveAttribute("href", payUrl);
   await expect(page.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
   await expect(page.getByRole("link", { name: "Email" })).toHaveAttribute("href", /^mailto:/);
   await shot(page, "funding-panel-1440");
@@ -266,7 +243,7 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   const agencyCtx = await browser.newContext();
   const agency = await agencyCtx.newPage();
   await agency.goto(payUrl);
-  await expect(agency.getByRole("heading", { name: `Fund ${creator.name}'s shoot` })).toBeVisible();
+  await expect(agency.getByRole("heading", { name: `Fund ${creator.name}\u2019s shoot.` })).toBeVisible();
   for (const l of items.slice(0, 2)) await expect(agency.getByText(booking.items.find((x) => x.id === l.id)!.item.name).first()).toBeVisible();
   await expect(agency.getByLabel(inr(rentalPaise), { exact: true })).toBeVisible();
   await expect(agency.getByText("The security deposit is paid separately")).toBeVisible();
@@ -280,7 +257,7 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   await expect(agency.getByText("Test mode. This page stands in for the payment provider")).toBeVisible();
   await agency.getByRole("button", { name: `Pay ${inr(rentalPaise)} (test)` }).click();
   await agency.waitForURL(/\/pay\/[A-Za-z0-9_-]{32}\?paid=1$/);
-  await expect(agency.getByRole("heading", { name: "This shoot is funded" })).toBeVisible();
+  await expect(agency.getByRole("heading", { name: "This shoot is funded." })).toBeVisible();
   await expect(agency.getByText("Thank you. Your payment has been received.")).toBeVisible();
   await expect(agency.getByRole("button", { name: "Fund shoot" })).toHaveCount(0);
   await shot(agency, "pay-page-paid-1440");
@@ -290,7 +267,7 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   // rental is paid but the booking waits for the deposit
   expect((await db.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe("APPROVED");
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Fund your shoot" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fund your shoot", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send to my agency" })).toHaveCount(0);
 
   // the creator pays the deposit
@@ -300,7 +277,7 @@ test("brief to approved booking: brief, ops kit, edit cart, dates and funding, h
   await expect(testDialog.getByText(inr(depositPaise))).toBeVisible();
   await testDialog.getByRole("button", { name: "Pay (test)" }).click();
   await expect(page.getByText("Test payment received")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Funded" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Funded", exact: true })).toBeVisible();
   await expect(page.getByText("Everything is paid.")).toBeVisible();
   await expect(page.getByText("Deposit held safely")).toBeVisible();
   await shot(page, "funded-1440");
@@ -354,7 +331,7 @@ test("acceptance 2 in the browser: the second approval fails cleanly and stays a
   await p1.goto("/inbox"); await p2.goto("/inbox");
   await p2.getByRole("button", { name: new RegExp(ben.name) }).click();
   await expect(p2.getByRole("heading", { name: ben.name })).toBeVisible();
-  await expect(p2.getByText("Available").first()).toBeVisible(); // the second window still thinks it is free
+  await expect(p2.getByText("Free", { exact: true }).first()).toBeVisible(); // the second window still thinks it is free
 
   await p1.getByRole("button", { name: new RegExp(ana.name) }).click();
   await p1.getByRole("button", { name: "Approve", exact: true }).click();
@@ -365,7 +342,7 @@ test("acceptance 2 in the browser: the second approval fails cleanly and stays a
   const after = await db.booking.findUniqueOrThrow({ where: { id: b.id } });
   expect(after.status).toBe("PENDING_APPROVAL");
   // the window refreshes itself and now shows the conflict, with approve blocked and the other choices open
-  await expect(p2.getByText("Not free").first()).toBeVisible();
+  await expect(p2.getByText("Clash", { exact: true }).first()).toBeVisible();
   await expect(p2.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
   await expect(p2.getByRole("button", { name: /Reject/ })).toBeEnabled();
   await shot(p2, "inbox-conflict-1440");

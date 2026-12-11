@@ -14,9 +14,9 @@ export function FundButton({ token }: { token: string }) {
     window.location.assign(r.url); // stay in the loading state while the browser leaves
   }
   return (
-    <div className="mt-6">
-      <Button variant="primary" size="lg" loading={busy} onClick={go} className="w-full">Fund shoot</Button>
-      {error && <p role="alert" className="mt-3 text-sm text-coral">{error}</p>}
+    <div className="mt-8">
+      <Button variant="primary" size="lg" loading={busy} onClick={go} className="w-full sm:w-auto">Fund shoot</Button>
+      {error && <p role="alert" className="mono mt-3 text-accent">Error · {error}</p>}
     </div>
   );
 }

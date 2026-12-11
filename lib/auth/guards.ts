@@ -1,14 +1,19 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { getSession, type SessionUser } from "./session";
-import { ROLE_HOME } from "./roles";
+import { loginUrlFor } from "./next-url";
 
-/** Server-side guard. Role and houseId always come from the database row, never the client. */
+/**
+ * Server-side guard. Role and houseId always come from the database row, never the client.
+ * Signed out: sent to sign in, and back here afterwards. Signed in as the wrong role: a plain 404, so a renter
+ * cannot even tell that an admin page exists.
+ */
 export async function requireRole(...allowed: Role[]): Promise<SessionUser> {
   const user = await getSession();
-  if (!user) redirect("/login");
-  if (!allowed.includes(user.role)) redirect(ROLE_HOME[user.role]);
+  if (!user) redirect(loginUrlFor((await headers()).get("x-next-path") ?? "/"));
+  if (!allowed.includes(user.role)) notFound();
   return user;
 }
 

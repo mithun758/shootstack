@@ -4,6 +4,8 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { db as client } from "@/lib/db/client";
 import { render, whatsappText, type NotificationType, type Payload } from "@/lib/domain/notifications";
 import { getWhatsApp } from "./whatsapp";
+import { announce } from "./live";
+import { scope } from "@/lib/events";
 
 export type { NotificationType } from "@/lib/domain/notifications";
 export interface NotifyInput { userId: string; type: NotificationType; payload: Prisma.InputJsonObject }
@@ -19,6 +21,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 export async function notifyAll(db: Db, entries: NotifyInput[]): Promise<void> {
   if (entries.length === 0) return;
   await db.notification.createMany({ data: entries.flatMap((e) => [{ userId: e.userId, type: e.type, payload: e.payload, channel: "IN_APP" as const }, { userId: e.userId, type: e.type, payload: e.payload, channel: "WHATSAPP" as const }]) });
+  await announce(db, [...new Set(entries.map((e) => scope.user(e.userId)))]); // whoever is told is also nudged to look again
   scheduleFlush();
 }
 
@@ -31,6 +34,10 @@ function scheduleFlush() {
 }
 
 const MAX_ATTEMPTS = 5;
+/** A row being sent is marked "sending:<time>". Another flush leaves it alone for two minutes, then assumes the sender died and tries again. */
+const LEASE = "sending:";
+const LEASE_MS = 120_000;
+const leased = (lastError: string | null, now: number) => !!lastError?.startsWith(LEASE) && now - Number(lastError.slice(LEASE.length)) < LEASE_MS;
 export interface FlushResult { sent: number; skipped: number; failed: number }
 
 /**
@@ -47,8 +54,9 @@ export async function flushOutbox(o: { limit?: number; userIds?: string[] } = {}
   for (const row of rows) {
     // One bad row must never stop the rest from going out, so every row is handled on its own.
     try {
-      // Claim the row, so two overlapping flushes never send the same message twice.
-      const claimed = await client.notification.updateMany({ where: { id: row.id, sentAt: null, attempts: row.attempts }, data: { attempts: { increment: 1 } } });
+      if (leased(row.lastError, Date.now())) continue; // another flush is sending this one right now
+      // Claim the row, so two overlapping flushes never send the same message twice: only the one that changes it wins.
+      const claimed = await client.notification.updateMany({ where: { id: row.id, sentAt: null, attempts: row.attempts, lastError: row.lastError }, data: { attempts: { increment: 1 }, lastError: `${LEASE}${Date.now()}` } });
       if (claimed.count !== 1) continue;
       if (!row.user.whatsappOptIn) { await client.notification.updateMany({ where: { id: row.id }, data: { sentAt: new Date(), lastError: "skipped: no consent" } }); out.skipped++; continue; }
       try {

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "./client";
 import type { ItemInput } from "@/lib/validation/item";
+import { imageKeyFor } from "@/lib/gear-models";
 
 export class CatalogueError extends Error {
   constructor(message: string, public field?: string) { super(message); this.name = "CatalogueError"; }
@@ -25,6 +26,7 @@ function data(input: ItemInput) {
     valueInrPaise: input.value, dayRateInrPaise: input.dayRate,
     depositRuleType: input.depositType, depositRuleAmount: input.depositAmount,
     components: input.components, status: input.status,
+    imageKey: imageKeyFor(input.name), // the visual family it belongs to; an uploaded catalogue photo, if any, still comes first
   };
 }
 
@@ -48,9 +50,11 @@ export async function updateItem(houseId: string, itemId: string, input: ItemInp
     if (Number(upcoming[0].n) > 0) throw new CatalogueError("This item has upcoming bookings. Mark it under repair or wait until they finish", "status");
   }
   try {
+    const before = await db.item.findFirst({ where: { id: itemId, houseId }, select: { status: true, name: true, house: { select: { name: true } } } });
     // One query. houseId in the filter keeps ownership in the query itself.
     const r = await db.item.updateMany({ where: { id: itemId, houseId }, data: data(input) });
     if (r.count !== 1) throw new CatalogueError("We could not find that item");
+    if (before && before.status !== input.status) await itemStatusChanged({ houseId, houseName: before.house.name, itemId, itemName: before.name, status: input.status });
   } catch (e) { return mapKnown(e); }
 }
 
@@ -64,4 +68,17 @@ export async function removePhotoPath(houseId: string, itemId: string, path: str
   if (!item || !item.photos.includes(path)) return false;
   await db.item.updateMany({ where: { id: itemId, houseId }, data: { photos: item.photos.filter((p) => p !== path) } });
   return true;
+}
+
+/** The house looks again (calendar repair blocks), and so does every renter whose unsent kit holds the item. */
+async function itemStatusChanged(o: { houseId: string; houseName: string; itemId: string; itemName: string; status: string }) {
+  const { emit } = await import("@/lib/services/emit");
+  const { announce } = await import("@/lib/services/live");
+  const { scope } = await import("@/lib/events");
+  await db.$transaction(async (tx) => {
+    await announce(tx, [scope.house(o.houseId)]);
+    if (o.status === "AVAILABLE") return;
+    const drafts = await tx.booking.findMany({ where: { status: "DRAFT", items: { some: { itemId: o.itemId } } }, select: { id: true, code: true, briefId: true, creatorId: true } });
+    for (const d of drafts) await emit(tx, "item.under_repair", { bookingId: d.id, code: d.code, briefId: d.briefId, renterId: d.creatorId, houseId: o.houseId, houseName: o.houseName, itemName: o.itemName, itemId: o.itemId });
+  });
 }

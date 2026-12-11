@@ -108,6 +108,7 @@ enum PassportKind {
   HANDOVER
   DEFECT
   REPAIR
+  TIP
 }
 
 enum ConcernStatus {
@@ -144,6 +145,8 @@ model CreatorProfile {
   idDocumentPath String?
   kycStatus      KycStatus @default(PENDING)
   kycReviewedBy  String?   @db.Uuid
+  /// Shown to the renter, with "Re-upload ID", when KYC is rejected.
+  kycRejectionReason String?
   user           User      @relation(fields: [userId], references: [id])
   briefs         Brief[]
   bookings       Booking[]
@@ -176,6 +179,10 @@ model Item {
   photos            String[]
   status            ItemStatus        @default(AVAILABLE)
   qrCode            String            @unique
+  /// The visual family this model belongs to (lib/gear-models.ts). Shared by every unit of the model.
+  imageKey          String?
+  /// A product photo an admin uploaded to the public gear bucket. Never a condition photo.
+  catalogImagePath  String?
   house             RentalHouse       @relation(fields: [houseId], references: [id])
   bookingItems      BookingItem[]
   reservations      ItemReservation[]
@@ -366,4 +373,27 @@ model AuditLog {
   at       DateTime @default(now()) @db.Timestamptz
 
   @@index([entity, entityId])
+}
+
+/// One-time sign-in codes. Only hashes are stored: never the number, never the code.
+model OtpChallenge {
+  id          String    @id @default(uuid()) @db.Uuid
+  phoneHash   String
+  ipHash      String?
+  codeHash    String
+  expiresAt   DateTime  @db.Timestamptz
+  resendAfter DateTime  @db.Timestamptz
+  attempts    Int       @default(0)
+  consumedAt  DateTime? @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+
+  @@index([phoneHash, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+/// A counter per audience ("user:<id>", "house:<id>"), bumped in the same transaction as any change that audience
+/// should see. Clients compare it; a moved number means "look again". It carries no data.
+model LiveVersion {
+  scope   String @id
+  version Int    @default(0)
 }

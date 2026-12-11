@@ -6,7 +6,8 @@ import AxeBuilder from "@axe-core/playwright";
 export const db = new PrismaClient();
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 export const sizes = [["1440", 1440, 900], ["360", 360, 740]] as const;
-export const uniquePhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;
+/** Inside the test range (+919000*), where the fixed sign-in code works. Never below 100000, so it cannot match a seeded number. */
+export const uniquePhone = () => `9000${String(100_000 + Math.floor(Math.random() * 900_000))}`;
 
 export async function houseZero() {
   const admins = await db.user.findMany({ where: { role: "HOUSE_ADMIN" }, orderBy: { phone: "asc" } });
@@ -101,11 +102,34 @@ export async function cleanup() {
   }
 }
 
+/** The test sign-in code. It only works for numbers in the test range, in development or demo. */
+export const TEST_CODE = "123456";
+
+/** Who `signInAs` means, found in the database, so the test signs in as a real account by its real number. */
+export async function phoneFor(role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE", opts: { name?: string; nth?: number } = {}): Promise<string> {
+  if (role === "CREATOR" && opts.name) {
+    const p = await db.creatorProfile.findFirst({ where: { name: { contains: opts.name } }, include: { user: true } });
+    if (!p) throw new Error(`no creator called ${opts.name}`);
+    return p.user.phone;
+  }
+  const users = await db.user.findMany({ where: { role }, orderBy: { phone: "asc" } });
+  const u = users[opts.nth ?? 0];
+  if (!u) throw new Error(`no ${role} number ${opts.nth ?? 0}`);
+  return u.phone;
+}
+
+/** Signs in the way a person does: the number, then the code. Nothing here skips the check. */
+export async function signInWithPhone(page: Page, e164: string, next?: string) {
+  await page.goto(next ? `/login?next=${encodeURIComponent(next)}` : "/login");
+  await page.getByLabel("Mobile number").fill(e164.replace(/^\+91/, ""));
+  await page.getByRole("button", { name: "Send code" }).click();
+  await page.getByLabel("One-time code").fill(TEST_CODE);
+  await page.getByRole("button", { name: "Verify" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
+}
+
 export async function signInAs(page: Page, role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE", opts: { name?: string; nth?: number } = {}) {
-  await page.goto("/login");
-  const section = page.locator(`section[aria-labelledby="r-${role}"] button`);
-  await (opts.name ? section.filter({ hasText: opts.name }).first() : section.nth(opts.nth ?? 0)).click();
-  await page.waitForURL((u) => u.pathname !== "/login");
+  await signInWithPhone(page, await phoneFor(role, opts));
 }
 
 export async function noOverflow(page: Page, label: string) {

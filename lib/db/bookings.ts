@@ -9,8 +9,12 @@ import { itemDepositPaise } from "@/lib/domain/deposit";
 import { bookingWindow, kitSummary, lineRentalPaise, rentalDays } from "@/lib/domain/pricing";
 import { bookingEligibility } from "@/lib/domain/eligibility";
 import { suggestKit } from "@/lib/domain/kit";
+import { autoKit, bestHouse } from "@/lib/domain/auto-kit";
+import type { Extracted } from "@/lib/domain/brief-extract";
 import { notifyTransition } from "@/lib/services/status-notifications";
 import { notifyAll } from "@/lib/services/notifications";
+import { announce } from "@/lib/services/live";
+import { scope } from "@/lib/events";
 import type { SessionUser } from "@/lib/auth/session";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
@@ -33,6 +37,8 @@ export async function applyTransition(
   await tx.auditLog.create({ data: { actorId: audit.actorId, action: audit.action, entity: audit.entity, entityId: audit.entityId, before: audit.before, after: audit.after as Prisma.InputJsonObject } });
   // Every status change tells the people it concerns, in the same transaction as the change itself.
   await notifyTransition(tx, booking.id, event, { actorId: audit.actorId, reason: typeof payload.reason === "string" ? payload.reason : undefined, partial: payload.partial === true, quotePaise: typeof payload.quotePaise === "number" ? payload.quotePaise : undefined });
+  const who = await tx.booking.findUnique({ where: { id: booking.id }, select: { creatorId: true, houseId: true } });
+  if (who) await announce(tx, [scope.user(who.creatorId), scope.house(who.houseId)]); // the calendar, Today and the order itself all change
   return to;
 }
 
@@ -85,6 +91,46 @@ export async function sendKit(ops: SessionUser, args: { briefId: string; houseId
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return fail("That kit was just sent. Refresh the queue.");
     throw e;
   }
+}
+
+// ───────────────────────── Creator: a brief becomes a kit at once ─────────────────────────
+
+/**
+ * Builds the kit from the brief as soon as it is read, so the renter never waits for a person. Ops can still change
+ * a kit afterwards: the booking is an ordinary draft. Everything happens in one transaction, so a brief without a
+ * kit can never be left behind.
+ */
+export async function createBriefWithKit(
+  user: SessionUser,
+  input: { shootType: string; notes: string; filePath: string | null; extracted: Pick<Extracted, "light"> },
+): Promise<Result<{ briefId: string; bookingId: string }>> {
+  // A renter whose ID is still being checked can build a kit and see prices. Only placing the order is held back (requestBooking).
+  if (user.role !== "CREATOR") return fail("You do not have access to do that.");
+
+  const [houses, template] = await Promise.all([
+    db.rentalHouse.findMany({ relationLoadStrategy: "join", orderBy: { name: "asc" }, include: { items: { where: { status: "AVAILABLE" } } } }),
+    db.kitTemplate.findUnique({ where: { shootType: input.shootType } }),
+  ]);
+  const lines = (template?.lines ?? []) as { category: string; qty: number }[];
+  const options = houses.map((h) => {
+    const k = autoKit(lines, h.items.map((i) => ({ id: i.id, category: i.category, name: i.name, status: i.status, dayRatePaise: i.dayRateInrPaise })), input.extracted);
+    return { house: h, pickedIds: k.pickedIds, missing: k.missing.reduce((n, m) => n + m.qty, 0), name: h.name };
+  }).filter((o) => o.pickedIds.length > 0);
+  const best = bestHouse(options);
+  if (!best) return fail("No rental house has gear free for that kind of shoot right now. Try again soon.");
+
+  return db.$transaction(async (tx) => {
+    const brief = await tx.brief.create({ data: { creatorId: user.id, shootType: input.shootType, notes: input.notes, filePath: input.filePath, status: "KIT_SENT" } });
+    const items = await tx.item.findMany({ where: { id: { in: best.pickedIds }, houseId: best.house.id, status: "AVAILABLE" } });
+    const booking = await tx.booking.create({
+      data: {
+        code: newCode(), creatorId: user.id, houseId: best.house.id, briefId: brief.id, status: "DRAFT",
+        items: { create: items.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise) })) },
+      },
+    });
+    await tx.auditLog.create({ data: { actorId: user.id, action: "kit.auto", entity: "Booking", entityId: booking.id, after: { briefId: brief.id, houseId: best.house.id, items: items.length, missing: best.missing } } });
+    return { ok: true as const, briefId: brief.id, bookingId: booking.id };
+  });
 }
 
 // ───────────────────────── Creator: shoots, kit, request ─────────────────────────

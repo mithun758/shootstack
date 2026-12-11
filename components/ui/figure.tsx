@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export function Figure({ paise, text, unit, className, unitClassName }: { paise?: number; text?: string; unit?: string; className?: string; unitClassName?: string }) {
   return (
-    <span className="inline-flex items-baseline gap-3">
+    <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-3 gap-y-1">
       <span className={cn("display fig text-[clamp(56px,9vw,132px)]", className)}>
         {paise !== undefined ? <Odometer paise={paise} className="items-baseline" /> : <span aria-label={text}>{text}</span>}
       </span>

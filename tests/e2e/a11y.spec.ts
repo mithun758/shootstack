@@ -143,7 +143,7 @@ test("reduced motion: nothing that moves lasts longer than a 120 ms fade, and no
   await page.getByRole("button", { name: "Load 1.5 s" }).first().click(); await sample(900);
   await signInAs(page, "HOUSE_ADMIN");
   await page.goto("/today"); await sample(900);
-  await page.getByRole("button", { name: /^Notifications/ }).click(); await sample(700);
+  await page.getByRole("button", { name: /^Alerts/ }).click(); await sample(700);
   await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+k"); await sample(700);
 

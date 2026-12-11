@@ -16,6 +16,10 @@ export async function trackerEvents(creatorId: string, bookingId: string): Promi
 export function activeRental(creatorId: string) {
   return db.booking.findFirst({
     where: { creatorId, status: "PICKED_UP", returnAt: { not: null } }, orderBy: { returnAt: "asc" },
-    select: { id: true, briefId: true, returnAt: true, lateFeePaise: true, brief: { select: { shootType: true } }, deposit: { select: { heldPaise: true, deductedPaise: true } }, _count: { select: { items: { where: { lineStatus: "APPROVED" } } } } },
+    select: {
+      id: true, briefId: true, returnAt: true, lateFeePaise: true, brief: { select: { shootType: true } }, deposit: { select: { heldPaise: true, deductedPaise: true } },
+      house: { select: { lateFeePerDayPct: true } },
+      items: { where: { lineStatus: "APPROVED" }, select: { itemId: true, dayRatePaise: true, item: { select: { name: true, category: true, imageKey: true, catalogImagePath: true } } } },
+    },
   });
 }

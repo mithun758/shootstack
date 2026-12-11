@@ -21,7 +21,10 @@ async function main() {
     const page = await ctx.newPage();
     if (role) {
       await page.goto(`${BASE}/login`);
-      await page.locator(`section[aria-labelledby="r-${role}"] button`).first().click();
+      await page.getByLabel("Mobile number").fill(({ CREATOR: "9000000011", HOUSE_ADMIN: "9000000002", OPS: "9000000001", WAREHOUSE: "9000000003" } as Record<string, string>)[role] ?? "9000000011");
+      await page.getByRole("button", { name: "Send code" }).click();
+      await page.getByLabel("One-time code").fill("123456");
+      await page.getByRole("button", { name: "Verify" }).click();
       await page.waitForURL((u) => !u.pathname.startsWith("/login"));
     }
     for (const t of targets) {

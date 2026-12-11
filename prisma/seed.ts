@@ -4,6 +4,7 @@ import { itemDepositPaise } from "../lib/domain/deposit";
 import { rentalDays } from "../lib/domain/pricing";
 import { bookingLateFeePaise } from "../lib/domain/lateFees";
 import { CATALOGUE as catalogue, HOUSES as houses, TEMPLATES as templates, serialFor } from "./demo-world";
+import { imageKeyFor } from "../lib/gear-models";
 
 const db = new PrismaClient();
 const paise = (rupees: number) => rupees * 100;
@@ -38,12 +39,12 @@ async function main() {
     const ruleAmount = ruleType === "FIXED" ? paise(Math.round(value * 0.5)) : 25;
     await db.item.upsert({
       where: { houseId_serial: { houseId: house.id, serial } },
-      update: {},
+      update: { imageKey: imageKeyFor(name) },
       create: {
         houseId: house.id, name, category, serial,
         valueInrPaise: paise(value), dayRateInrPaise: paise(rate),
         depositRuleType: ruleType, depositRuleAmount: ruleAmount,
-        components, photos: [], qrCode: `SS-${randomBytes(5).toString("hex").toUpperCase()}`,
+        imageKey: imageKeyFor(name), components, photos: [], qrCode: `SS-${randomBytes(5).toString("hex").toUpperCase()}`,
       },
     });
   }

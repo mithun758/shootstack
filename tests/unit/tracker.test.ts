@@ -3,14 +3,14 @@ import { nextHint, rentalBarState, STEP_ACTION, stepIndexOf, stepsReached, TRACK
 
 describe("tracker", () => {
   it("counts the steps reached for every status", () => {
-    expect([ "DRAFT", "PENDING_APPROVAL", "APPROVED", "FUNDED", "PICKED_UP", "RETURNED_PENDING_INSPECTION", "INSPECTED", "SETTLED" ].map((s) => stepsReached(s))).toEqual([0, 1, 2, 3, 4, 5, 5, 6]);
+    expect([ "DRAFT", "PENDING_APPROVAL", "APPROVED", "FUNDED", "PICKED_UP", "RETURNED_PENDING_INSPECTION", "INSPECTED", "SETTLED" ].map((s) => stepsReached(s))).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
   it("a rejected or cancelled booking stops where it got to", () => {
     expect(stepsReached("REJECTED", 1)).toBe(1);
     expect(stepsReached("CANCELLED", 3)).toBe(3);
   });
   it("maps each audit action to its step", () => {
-    expect(STEP_ACTION.map(stepIndexOf)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(STEP_ACTION.map(stepIndexOf)).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(stepIndexOf("booking.cancel")).toBe(-1);
     expect(TRACKER_STEPS).toHaveLength(STEP_ACTION.length);
   });

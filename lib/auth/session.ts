@@ -5,8 +5,8 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db/client";
 
 /**
- * Dev-only session. Phone OTP is deferred; this sits behind getSession() so a real
- * provider can replace it without touching pages or guards. Disabled in production.
+ * The session: a signed cookie that names the user. It is only ever set after a one-time code has been verified.
+ * Everything else asks getSession(), so the way people prove who they are can change without touching a page.
  */
 export const SESSION_COOKIE = "ss_session";
 
@@ -56,14 +56,13 @@ export async function getSession() {
   // Reading the cookie first makes every page that asks who is signed in render per request. Without it, a build
   // with sign-in off would freeze those pages into static redirects.
   const jar = await cookies();
-  if (!devAuthEnabled()) return null;
   const userId = decodeSession(jar.get(SESSION_COOKIE)?.value);
   return userId ? loadUser(userId) : null;
 }
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
-/** Sets the session cookie. Used by dev sign-in and sign-up; a real OTP check will sit in front of it later. */
+/** Sets the session cookie. Called only after a verified one-time code (sign-in) or a verified sign-up. */
 export async function startSession(userId: string) {
   (await cookies()).set(SESSION_COOKIE, encodeSession(userId), { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" && process.env.PERF_DEV_AUTH !== "1", maxAge: 60 * 60 * 12 });
 }

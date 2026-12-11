@@ -26,9 +26,9 @@ export function BeforeAfter({ before, after }: { before: Photo[]; after: Photo[]
         const label = SHOT_LABEL[s as ShotKey] ?? s;
         return (
           <li key={s}>
-            <p className="mb-1.5 text-xs font-medium text-ink-2">{label}</p>
+            <p className="mono mb-1.5 text-fg-muted">{label}</p>
             {b && a ? <ComparisonSlider before={<Thumb photo={b} alt={`${label}, before`} />} after={<Thumb photo={a} alt={`${label}, after`} />} />
-              : <div className="relative aspect-[4/3] overflow-hidden rounded-card border border-line bg-sunken"><Thumb photo={(b ?? a)!} alt={`${label}, ${b ? "before only" : "after only"}`} /><span className="absolute left-2 top-2 rounded-chip bg-canvas/80 px-2 py-1 text-xs">{b ? "Before only" : "After only"}</span></div>}
+              : <div className="relative aspect-[4/3] overflow-hidden border border-line bg-sunken"><Thumb photo={(b ?? a)!} alt={`${label}, ${b ? "before only" : "after only"}`} /><span className="mono absolute left-2 top-2 bg-canvas px-2 py-1">{b ? "Before only" : "After only"}</span></div>}
           </li>
         );
       })}

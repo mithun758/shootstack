@@ -2,10 +2,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { useSpring } from "@/components/motion/use-spring";
-import { Check, Clapperboard } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { duration, ease, spring } from "@/components/motion/presets";
+import { Dot } from "./mono";
 import { Odometer } from "./odometer";
 
 export function BookingStepper({ steps, current, orientation = "horizontal" }: { steps: string[]; current: number; orientation?: "horizontal" | "vertical" }) {
@@ -62,27 +62,20 @@ export function DepositRing({ heldPaise, deductedPaise = 0, totalPaise, size = 1
   );
 }
 
-/** Stays at the bottom of every creator screen during an active rental. Sky, then Amber on the due day, then Coral once overdue. */
+/** Stays at the foot of every renter screen during an active rental: a ruled strip, a mono state with its dot, and the deposit still held. */
 export function NowShootingBar({ title, status, dueLabel, depositPaise, href, note }: { title: string; status: "ontime" | "due" | "overdue"; dueLabel: string; depositPaise: number; href?: string; note?: string }) {
-  const tone = status === "overdue" ? "coral" : status === "due" ? "amber" : "sky";
   const label = status === "overdue" ? "Overdue" : status === "due" ? "Due today" : "Out on shoot";
   const body = (
     <>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-control" style={{ color: `var(--${tone})`, background: `color-mix(in srgb, var(--${tone}) 14%, transparent)` }}>
-        <Clapperboard size={20} strokeWidth={1.5} aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1 text-left">
-        <span className="block truncate text-sm font-medium">{title}</span>
-        <span className="block text-xs" style={{ color: `var(--${tone})` }}>{label} · {dueLabel}{note ? ` · ${note}` : ""}</span>
-      </span>
-      <span className="text-right"><Odometer paise={depositPaise} className="text-sm font-semibold" /><span className="block text-xs text-ink-2">deposit held</span></span>
+      <span className={cn("mono flex shrink-0 items-center gap-2", status === "ontime" ? "text-ink" : "text-accent")}><Dot kind={status === "ontime" ? "done" : "active"} />{label}</span>
+      <span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-medium">{title}</span><span className="mono block text-fg-muted">{dueLabel}{note ? ` · ${note}` : ""}</span></span>
+      <span className="text-right"><Odometer paise={depositPaise} className="text-sm font-semibold" /><span className="mono block text-fg-muted">Deposit held</span></span>
     </>
   );
-  const calmSpring = useSpring();
-  const cls = "mx-auto flex w-full max-w-[960px] items-center gap-3 rounded-card border border-line bg-elevated px-4 py-3 shadow-elevated";
+  const cls = "mx-auto flex w-full max-w-[1600px] items-center gap-4 px-5 py-3 md:px-8";
   return (
-    <motion.aside initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={calmSpring} aria-label="Your rental right now" data-state={status}>
-      {href ? <Link href={href} className={cn(cls, "min-h-14 transition-colors hover:border-line-strong")}>{body}</Link> : <div className={cls}>{body}</div>}
-    </motion.aside>
+    <aside aria-label="Your rental right now" data-state={status} className="border-t border-ink bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] backdrop-blur-[14px]">
+      {href ? <Link href={href} className={cn(cls, "min-h-14 transition-colors duration-[var(--t-fast)] hover:text-accent")}>{body}</Link> : <div className={cls}>{body}</div>}
+    </aside>
   );
 }

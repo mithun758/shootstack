@@ -23,7 +23,7 @@ const targets: Target[] = [
   { path: "/", role: null, label: "Landing", interact: async (p) => { await p.evaluate(() => document.querySelector("#kits")?.scrollIntoView()); await p.waitForTimeout(500); await p.locator('[data-kit="interview"]').click(); await p.waitForTimeout(900); await p.locator('[data-kit="food"]').click(); await p.waitForTimeout(900); } },
   { path: "/login", role: null, label: "Sign in", interact: click(/./) },
   { path: "/signup", role: null, label: "Sign up", interact: async (p) => { await p.getByRole("checkbox").first().click(); await p.getByLabel("Full name").click(); await p.keyboard.type("Test", { delay: 40 }); await p.waitForTimeout(400); } },
-  { path: "/shoots", role: "CREATOR", label: "Creator: shoots", interact: click(/Notifications/) },
+  { path: "/shoots", role: "CREATOR", label: "Creator: shoots", interact: click(/Alerts/) },
   { path: "/wallet", role: "CREATOR", label: "Creator: deposits" },
   { path: "/today", role: "HOUSE_ADMIN", label: "House: today", interact: async (p) => { await p.locator("section button").first().click({ timeout: 8000 }); await p.waitForTimeout(600); } },
   { path: "/inbox", role: "HOUSE_ADMIN", label: "House: inbox" },
@@ -49,9 +49,14 @@ const INIT = `
 async function signIn(browser: Browser, role: Exclude<Role, null>) {
   const ctx = await browser.newContext(); // unthrottled: signing in is not what is being measured
   const p = await ctx.newPage();
+  // The real path: number, then the fixed test code (the server must have OTP_TEST_NUMBERS=+919000* and be in dev or demo).
+  const phone = { CREATOR: "9000000011", HOUSE_ADMIN: "9000000002", OPS: "9000000001", WAREHOUSE: "9000000003" }[role] ?? "9000000011";
   await p.goto(`${BASE}/login`);
-  await p.locator(`section[aria-labelledby="r-${role}"] button`).first().click();
-  await p.waitForURL((u) => u.pathname !== "/login", { timeout: 30_000 });
+  await p.getByLabel("Mobile number").fill(phone);
+  await p.getByRole("button", { name: "Send code" }).click();
+  await p.getByLabel("One-time code").fill("123456");
+  await p.getByRole("button", { name: "Verify" }).click();
+  await p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
   const state = await ctx.storageState();
   await ctx.close();
   return state;
@@ -78,7 +83,7 @@ async function measure(browser: Browser, t: Target, state: Awaited<ReturnType<ty
   const loaded = await p.evaluate(() => ({ ...(window as unknown as { __vitals: { lcp: number; cls: number; fcp: number } }).__vitals }));
   // Every screen gets at least one real tap, so INP is measured everywhere and never reads as a free 0.
   const tap = t.interact ?? (async (pg: Page) => {
-    const bell = pg.getByRole("button", { name: /^Notifications/ });
+    const bell = pg.getByRole("button", { name: /^Alerts/ });
     if (await bell.count()) await bell.first().click({ timeout: 8000 });
     else await pg.locator("main button, main a[href]").first().click({ timeout: 8000, noWaitAfter: true });
     await pg.waitForTimeout(600);
