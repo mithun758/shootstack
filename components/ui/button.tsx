@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { duration, ease, hoverLift, press } from "@/components/motion/presets";
 import { Odometer } from "./odometer";
@@ -27,6 +27,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
   { variant = "secondary", loading, disabled, size = "md", className, children, ...rest }, ref,
 ) {
   const inert = disabled || loading;
+  const calm = useReducedMotion();
   return (
     <motion.button
       ref={ref}
@@ -49,9 +50,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
         <motion.span
           aria-hidden
           className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-current"
-          initial={{ scaleX: 0.2, x: "-100%" }}
-          animate={{ scaleX: 0.5, x: "200%" }}
-          transition={{ duration: 1.1, ease: ease.standard, repeat: Infinity }}
+          initial={calm ? { opacity: 0 } : { scaleX: 0.2, x: "-100%" }}
+          animate={calm ? { opacity: 0.7, scaleX: 1 } : { scaleX: 0.5, x: "200%" }}
+          transition={calm ? { duration: duration.reduced } : { duration: 1.1, ease: ease.standard, repeat: Infinity }}
         />
       )}
     </motion.button>

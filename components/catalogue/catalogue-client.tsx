@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import { LayoutGrid, PackageOpen, Plus, QrCode, Search, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DataTable, EmptyState } from "@/components/ui/data";
@@ -23,6 +24,8 @@ export function CatalogueClient({ items, photoUrls }: { items: ItemDTO[]; photoU
   const [cat, setCat] = React.useState<string | null>(null);
   const [drawer, setDrawer] = React.useState<{ open: boolean; itemId: string | null; session: number }>({ open: false, itemId: null, session: 0 });
   const [qrItem, setQrItem] = React.useState<ItemDTO | null>(null);
+  const params = useSearchParams();
+  React.useEffect(() => { if (params.get("add") === "1") setDrawer((d) => ({ open: true, itemId: null, session: d.session + 1 })); }, [params]);
 
   React.useEffect(() => {
     const saved = localStorage.getItem("catalogue-view");
@@ -102,7 +105,7 @@ export function CatalogueClient({ items, photoUrls }: { items: ItemDTO[]; photoU
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
-      className={cn("min-h-11 rounded-chip border px-3 text-sm transition-colors", active ? "border-iris bg-iris-soft text-ink" : "border-line-strong text-ink-2 hover:text-ink")}>
+      className={cn("min-h-11 min-w-11 rounded-chip border px-3 text-sm transition-colors", active ? "border-iris bg-iris-soft text-ink" : "border-line-strong text-ink-2 hover:text-ink")}>
       {children}
     </button>
   );

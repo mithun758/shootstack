@@ -13,7 +13,43 @@ import { GearCard, PassportCard, ComparisonSlider } from "@/components/ui/gear";
 import { DateRangePicker, type Range } from "@/components/ui/date-range";
 import { ScanViewfinder, PhotoGuideOverlay, type ScanState } from "@/components/ui/scan";
 import { CommandPalette } from "@/components/ui/command-palette";
+import { BookingLocked } from "@/components/moments/booking-locked";
+import { DepositReleased } from "@/components/moments/deposit-released";
+import { BriefScan, useKitReveal } from "@/components/moments/kit-reveal";
+import { motion } from "motion/react";
+import { spring } from "@/components/motion/presets";
+import { kitSummary } from "@/lib/domain/pricing";
 import { formatInr } from "@/lib/domain/money";
+
+const DEMO_KIT = [{ id: "a", name: "Sony FX3 Cinema Line", dayRatePaise: 650000, depositPaise: 9875000 }, { id: "b", name: "Sony 24-70mm GM II", dayRatePaise: 280000, depositPaise: 5375000 }, { id: "c", name: "Aputure 300d II", dayRatePaise: 220000, depositPaise: 2625000 }, { id: "d", name: "DJI RS 3 Pro", dayRatePaise: 180000, depositPaise: 2050000 }];
+
+/** Each signature moment, replayable on demand. In the app they play once, the first time they are seen. */
+function Moments({ theme }: { theme: string }) {
+  const [n, setN] = React.useState(1);
+  const reveal = useKitReveal(`design-${theme}`, DEMO_KIT.length, { force: n });
+  const lines = reveal.phase === "scan" ? [] : DEMO_KIT;
+  const sum = kitSummary(lines, 2);
+  const replay = <Button onClick={() => setN((x) => x + 1)}>Replay all</Button>;
+  return (
+    <Section title="Signature moments">
+      <p className="text-ink-2">Short films, in Motion. With reduced motion on, each shows its finished state with a 120 ms fade.</p>
+      <Row>{replay}</Row>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-3 rounded-card border border-line p-4"><h3 className="font-heading text-base font-semibold">1 · Kit Reveal</h3>
+          <BriefScan label="Product shoot brief" notes="Two day product shoot in Indiranagar" active={reveal.phase === "scan"} />
+          <ul className="space-y-2">{DEMO_KIT.map((k, i) => <motion.li key={`${k.id}-${n}`} initial={false} animate={{ opacity: reveal.phase === "scan" ? 0 : 1, y: reveal.phase === "scan" ? 16 : 0 }} transition={{ ...spring, delay: reveal.phase === "deal" ? reveal.delay(i) : 0 }} className="flex justify-between rounded-card border border-line bg-surface p-3 text-sm"><span>{k.name}</span><span className="tnum text-ink-2">{formatInr(k.dayRatePaise)} / day</span></motion.li>)}</ul>
+          <p className="flex justify-between border-t border-line pt-2 text-sm"><span className="text-ink-2">Total due</span><span className="font-semibold"><Odometer paise={(sum.totalPaise ?? 0)} /></span></p></div>
+        <div className="space-y-3 rounded-card border border-line p-4"><h3 className="font-heading text-base font-semibold">2 · Booking Locked</h3>
+          <BookingLocked bookingId={`design-${theme}`} code="SS-4F7K2" pickupAt="2026-12-14T04:30:00Z" returnAt="2026-12-18T04:30:00Z" force={n} /></div>
+        <div className="space-y-3 rounded-card border border-line p-4"><h3 className="font-heading text-base font-semibold">4 · Deposit Released</h3>
+          <DepositReleased bookingId={`design-clean-${theme}`} heldPaise={2500000} deductedPaise={0} refundedPaise={2500000} force={n} />
+          <hr className="border-line" />
+          <DepositReleased bookingId={`design-split-${theme}`} heldPaise={2500000} deductedPaise={200000} refundedPaise={2300000} force={n} deductions={[{ name: "Sony 24-70mm GM II", description: "Scratch across the front element", amountPaise: 200000 }]} /></div>
+        <div className="space-y-3 rounded-card border border-line p-4"><h3 className="font-heading text-base font-semibold">3 · Handover Scan and 5 · Gear Passport Flip</h3><p className="text-sm text-ink-2">Both are shown above, under Scan mode and Gear. Use Match and Mismatch to see the corners snap, or the shake.</p></div>
+      </div>
+    </Section>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -161,6 +197,8 @@ export function Gallery({ theme }: { theme: "dark" | "light" }) {
           <BottomSheet open={sheet} onOpenChange={setSheet} title="Filter items"><p className="text-ink-2">Choose a category.</p></BottomSheet>
           <CommandPalette open={palette} onOpenChange={setPalette} items={[{ id: "t", label: "Go to Today", hint: "G T", onSelect: () => toast("Today") }, { id: "i", label: "Go to Inbox", hint: "G I", onSelect: () => toast("Inbox") }, { id: "c", label: "Open catalogue", onSelect: () => toast("Catalogue") }]} />
         </Section>
+
+        <Moments theme={theme} />
 
         <Section title="Scan mode">
           <div className="grid gap-6 md:grid-cols-2">

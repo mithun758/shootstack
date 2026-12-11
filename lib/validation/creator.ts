@@ -30,6 +30,9 @@ export const signupSchema = z.object({
   if (v.dob instanceof Date && !isAdult(v.dob)) ctx.addIssue({ code: "custom", path: ["dob"], message: "You need to be 18 or over to sign up" });
 });
 
+/** An explicit tick. Anything else, including a missing field, is a no. */
+export const consentFrom = (v: FormDataEntryValue | null | undefined): boolean => v === "on" || v === "true";
+
 export const SHOOT_TYPES = ["product", "interview", "travel vlog", "food"] as const;
 export const SHOOT_TYPE_LABEL: Record<(typeof SHOOT_TYPES)[number], string> = {
   product: "Product", interview: "Interview", "travel vlog": "Travel vlog", food: "Food",

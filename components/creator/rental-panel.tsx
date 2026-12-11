@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DepositRing } from "@/components/ui/booking";
 import { Textarea } from "@/components/ui/inputs";
 import { StatusPill } from "@/components/ui/status-pill";
+import { DepositReleased } from "@/components/moments/deposit-released";
 import { BeforeAfter, Thumb, type Photo } from "@/components/inspections/photos";
 import { formatInr } from "@/lib/domain/money";
 import { IST, relativeWithClock } from "@/lib/domain/time";
@@ -46,7 +47,10 @@ export function RentalPanel({ bookingId, r }: { bookingId: string; r: RentalDTO 
       {settled && d && <p className="text-ink-2" role="status">{d.deductedPaise === 0 ? `Your full deposit of ${formatInr(d.refundedPaise)} has been returned.` : d.deductedPaise >= d.heldPaise ? `The deposit was used for the agreed concern. Nothing remains to return.` : `${formatInr(d.refundedPaise)} of your ${formatInr(d.heldPaise)} deposit has been returned. ${formatInr(d.deductedPaise)} was kept for the agreed concern.`}</p>}
       {r.lateFeePaise > 0 && r.status !== "PICKED_UP" && <p className="text-sm text-ink-2">Late fee for this booking: <span className="tnum font-medium text-ink">{formatInr(r.lateFeePaise)}</span>. The house will be in touch about it. It is not taken from your deposit.</p>}
 
-      {d && <div className="flex items-center gap-4 rounded-card border border-line p-3">{ring}<div className="text-sm"><p className="font-medium">{settled ? "Deposit" : "Deposit held safely"}</p><p className="tnum text-ink-2">{formatInr(d.heldPaise)} paid{d.deductedPaise > 0 ? ` · ${formatInr(d.deductedPaise)} deducted` : ""}{d.refundedPaise > 0 ? ` · ${formatInr(d.refundedPaise)} returned` : ""}</p></div></div>}
+      {settled && d
+        ? <div className="rounded-card border border-line p-4"><DepositReleased bookingId={bookingId} heldPaise={d.heldPaise} deductedPaise={d.deductedPaise} refundedPaise={d.refundedPaise}
+            deductions={(r.concern?.finalLines ?? []).filter((f) => f.amountPaise > 0).map((f) => { const l = r.concern!.lines.find((x) => x.itemId === f.itemId); return { name: l?.name ?? "Item", description: l?.description ?? "", amountPaise: f.amountPaise }; })} /></div>
+        : d && <div className="flex items-center gap-4 rounded-card border border-line p-3">{ring}<div className="text-sm"><p className="font-medium">Deposit held safely</p><p className="tnum text-ink-2">{formatInr(d.heldPaise)} paid{d.deductedPaise > 0 ? ` · ${formatInr(d.deductedPaise)} deducted` : ""}{d.refundedPaise > 0 ? ` · ${formatInr(d.refundedPaise)} returned` : ""}</p></div></div>}
 
       {r.concern && <Concern bookingId={bookingId} c={r.concern} />}
     </section>

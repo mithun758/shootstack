@@ -20,7 +20,7 @@ interface Line { id: string; itemId: string; name: string; serial: string; categ
 export interface InboxItem { id: string; code: string; creatorName: string; socialHandle: string; createdAt: string; pickupAt: string; returnAt: string; days: number; fundingMode: string | null; lines: Line[]; rentalPaise: number; depositPaise: number }
 
 const hasConflict = (r: InboxItem) => r.lines.some((l) => !l.availability.available);
-const Kbd = ({ children }: { children: React.ReactNode }) => <kbd className="ml-1 hidden rounded-chip border border-current/30 px-1.5 font-mono text-[11px] opacity-70 md:inline" aria-hidden>{children}</kbd>;
+const Kbd = ({ children }: { children: React.ReactNode }) => <kbd className="ml-1 hidden rounded-chip border border-current/30 px-1.5 font-mono text-[11px] opacity-70 transition-opacity group-data-[ready=false]/inbox:opacity-25 md:inline" aria-hidden>{children}</kbd>;
 
 export function InboxClient({ requests }: { requests: InboxItem[] }) {
   const router = useRouter();
@@ -28,6 +28,8 @@ export function InboxClient({ requests }: { requests: InboxItem[] }) {
   const [detailOpen, setDetailOpen] = React.useState(false); // small screens: list first, then detail
   const [modal, setModal] = React.useState<"reject" | "partial" | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // False until the keyboard shortcuts are listening: the page can be read a moment before it can be driven, and the hints say so.
+  const [ready, setReady] = React.useState(false);
 
   const selected = requests.find((r) => r.id === selectedId) ?? requests[0] ?? null;
   const index = selected ? requests.findIndex((r) => r.id === selected.id) : -1;
@@ -68,11 +70,12 @@ export function InboxClient({ requests }: { requests: InboxItem[] }) {
       else if (k === "k" || e.key === "ArrowUp") { e.preventDefault(); goTo(Math.max(index - 1, 0)); }
     };
     window.addEventListener("keydown", onKey);
+    setReady(true);
     return () => window.removeEventListener("keydown", onKey);
   }, [approveAll, selected, index, requests.length, goTo]);
 
   return (
-    <>
+    <div data-ready={ready} className="group/inbox">
       <PageHeader title="Inbox" subtitle={requests.length === 0 ? "Nothing waiting for you." : `${requests.length} ${requests.length === 1 ? "request" : "requests"} waiting. Press A to approve, R to reject, P to approve part.`} />
       {requests.length === 0 || !selected ? (
         <EmptyState icon={<InboxIcon size={32} strokeWidth={1.5} />} title="Inbox is clear" body="New booking requests from creators will show up here." />
@@ -102,7 +105,7 @@ export function InboxClient({ requests }: { requests: InboxItem[] }) {
         onSubmit={async (reason) => { setBusy(true); const r = await rejectAction(selected.id, reason).catch(() => ({ ok: false as const, message: "We could not reject that. Try again." })); await finish(r, "Request rejected. The creator will see your reason."); }} />}
       {selected && <PartialModal open={modal === "partial"} onClose={() => setModal(null)} r={selected} busy={busy}
         onSubmit={async (ids, quote) => { setBusy(true); const r = await approveAction(selected.id, { kind: "partial", approvedLineIds: ids, quotePaise: quote }).catch(() => ({ ok: false as const, message: "We could not approve that. Try again." })); await finish(r, `Partly approved with a quote of ${formatInr(quote)}.`); }} />}
-    </>
+    </div>
   );
 }
 

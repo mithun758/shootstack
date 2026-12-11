@@ -349,10 +349,10 @@ run("handover, inspection, concerns and overdue against real Postgres", () => {
     expect(await runOverdueCheck(at(25), { bookingIds: [SCOPE] })).toMatchObject({ reminders: 0, feesUpdated: 1 });
     expect((await db.booking.findUniqueOrThrow({ where: { id: b.id } })).lateFeePaise).toBe(400_000);
 
-    const reminders = await db.notification.findMany({ where: { userId: ana.id, type: "OVERDUE_REMINDER", payload: { path: ["bookingId"], equals: b.id } }, orderBy: { createdAt: "asc" } });
+    const reminders = await db.notification.findMany({ where: { userId: ana.id, channel: "IN_APP", type: "OVERDUE_REMINDER", payload: { path: ["bookingId"], equals: b.id } }, orderBy: { createdAt: "asc" } });
     expect(reminders.map((n) => (n.payload as { stage: number }).stage)).toEqual([0, 1, 2]);
-    expect(await db.notification.count({ where: { userId: adminA.id, type: "OVERDUE_ALERT", payload: { path: ["bookingId"], equals: b.id } } })).toBe(1);
-    expect(await db.notification.count({ where: { userId: adminA.id, type: "NEXT_BOOKING_AT_RISK", payload: { path: ["bookingId"], equals: b.id } } })).toBe(1);
+    expect(await db.notification.count({ where: { userId: adminA.id, channel: "IN_APP", type: "OVERDUE_ALERT", payload: { path: ["bookingId"], equals: b.id } } })).toBe(1);
+    expect(await db.notification.count({ where: { userId: adminA.id, channel: "IN_APP", type: "NEXT_BOOKING_AT_RISK", payload: { path: ["bookingId"], equals: b.id } } })).toBe(1);
     expect(await db.auditLog.count({ where: { entityId: b.id, action: "booking.overdue" } })).toBe(1);
     row = await db.booking.findUniqueOrThrow({ where: { id: b.id } });
     expect(row.status).toBe("PICKED_UP"); // flagged, never moved to another state
@@ -366,7 +366,7 @@ run("handover, inspection, concerns and overdue against real Postgres", () => {
     await runOverdueCheck(new Date(), { bookingIds: [future.id, back.id] });
     expect(await db.booking.findUniqueOrThrow({ where: { id: future.id } })).toMatchObject({ overdue: false, lateFeePaise: 0 });
     expect((await db.booking.findUniqueOrThrow({ where: { id: back.id } })).status).toBe("RETURNED_PENDING_INSPECTION");
-    expect(await db.notification.count({ where: { type: "OVERDUE_REMINDER", payload: { path: ["bookingId"], equals: back.id } } })).toBe(0);
+    expect(await db.notification.count({ where: { type: "OVERDUE_REMINDER", channel: "IN_APP", payload: { path: ["bookingId"], equals: back.id } } })).toBe(0);
   });
 
   it("the passport is scoped to its house and lists every handover and defect, newest first", async () => {

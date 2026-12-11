@@ -6,6 +6,7 @@ import { BUCKETS, storage } from "@/lib/services/storage";
 import { DOC_MAX_BYTES, sniffDocument } from "@/lib/validation/creator";
 import { bookingEligibility } from "@/lib/domain/eligibility";
 import type { Result } from "./bookings";
+import { notifyAll } from "@/lib/services/notifications";
 import type { SessionUser } from "@/lib/auth/session";
 
 const fail = (message: string, field?: string): { ok: false; message: string; field?: string } => ({ ok: false, message, field });
@@ -22,7 +23,7 @@ export async function storeDocument(bucket: "id-documents" | "briefs", ownerId: 
   return { ok: true, path };
 }
 
-export async function createCreatorAccount(input: { name: string; dob: Date; phone: string; socialHandle: string }, idFile: File) {
+export async function createCreatorAccount(input: { name: string; dob: Date; phone: string; socialHandle: string; whatsappOptIn?: boolean }, idFile: File) {
   const existing = await db.user.findUnique({ where: { phone: input.phone }, select: { id: true } });
   if (existing) return fail("That number already has an account. Sign in instead", "phone");
 
@@ -32,7 +33,7 @@ export async function createCreatorAccount(input: { name: string; dob: Date; pho
   try {
     // KYC always starts PENDING. Nothing from the client can change that.
     const user = await db.user.create({
-      data: { id: userId, phone: input.phone, role: "CREATOR", creator: { create: { name: input.name, dob: input.dob, socialHandle: input.socialHandle, idDocumentPath: doc.path, kycStatus: "PENDING" } } },
+      data: { id: userId, phone: input.phone, role: "CREATOR", whatsappOptIn: input.whatsappOptIn === true, creator: { create: { name: input.name, dob: input.dob, socialHandle: input.socialHandle, idDocumentPath: doc.path, kycStatus: "PENDING" } } },
     });
     await db.auditLog.create({ data: { actorId: user.id, action: "creator.signup", entity: "CreatorProfile", entityId: user.id } });
     return { ok: true as const, userId: user.id };
@@ -60,7 +61,7 @@ export async function createBrief(user: SessionUser, input: { shootType: string;
 // ───────────────────────── Ops: KYC queue ─────────────────────────
 
 export async function listKycQueue() {
-  const rows = await db.creatorProfile.findMany({ where: { kycStatus: "PENDING" }, include: { user: { select: { phone: true, createdAt: true } } }, orderBy: { user: { createdAt: "asc" } } });
+  const rows = await db.creatorProfile.findMany({ relationLoadStrategy: "join", where: { kycStatus: "PENDING" }, include: { user: { select: { phone: true, createdAt: true } } }, orderBy: { user: { createdAt: "asc" } } });
   const urls = await storage.signedUrls(BUCKETS.idDocuments, rows.flatMap((r) => (r.idDocumentPath ? [r.idDocumentPath] : []))).catch(() => ({}) as Record<string, string>);
   return rows.map((r) => ({ userId: r.userId, name: r.name, handle: r.socialHandle, phone: r.user.phone, dob: r.dob, createdAt: r.user.createdAt, idUrl: r.idDocumentPath ? urls[r.idDocumentPath] ?? null : null, idIsPdf: r.idDocumentPath?.endsWith(".pdf") ?? false }));
 }
@@ -70,5 +71,6 @@ export async function decideKyc(ops: SessionUser, creatorId: string, decision: "
   const r = await db.creatorProfile.updateMany({ where: { userId: creatorId, kycStatus: "PENDING" }, data: { kycStatus: decision, kycReviewedBy: ops.id } });
   if (r.count !== 1) return fail("That account has already been reviewed.");
   await db.auditLog.create({ data: { actorId: ops.id, action: decision === "ACTIVE" ? "kyc.activate" : "kyc.reject", entity: "CreatorProfile", entityId: creatorId } });
+  await notifyAll(db, [{ userId: creatorId, type: decision === "ACTIVE" ? "KYC_ACTIVE" : "KYC_REJECTED", payload: { href: "/shoots" } }]);
   return { ok: true };
 }

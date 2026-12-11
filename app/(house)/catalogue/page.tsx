@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { requireHouseId, requireRole } from "@/lib/auth/guards";
 import { listItems } from "@/lib/db/catalogue";
 import { BUCKETS, storage } from "@/lib/services/storage";
@@ -17,5 +18,5 @@ export default async function CataloguePage() {
   }));
   // Short-lived signed URLs from the private bucket. One batch call for the whole page.
   const photoUrls = await storage.signedUrls(BUCKETS.itemPhotos, dtos.flatMap((d) => d.photos)).catch(() => ({}));
-  return <CatalogueClient items={dtos} photoUrls={photoUrls} />;
+  return <Suspense fallback={null}><CatalogueClient items={dtos} photoUrls={photoUrls} /></Suspense>;
 }

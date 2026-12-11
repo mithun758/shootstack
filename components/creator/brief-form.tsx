@@ -23,7 +23,7 @@ export function BriefForm() {
         <legend className="mb-2 text-xs font-medium text-ink-2">Shoot type</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" role="radiogroup">
           {SHOOT_TYPES.map((t) => (
-            <label key={t} className={cn("flex min-h-14 cursor-pointer items-center justify-center rounded-card border px-3 text-center text-sm font-medium transition-colors focus-within:border-iris", type === t ? "border-iris bg-iris-soft text-ink" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}>
+            <label key={t} className={cn("flex min-h-14 cursor-pointer items-center justify-center rounded-card border px-3 text-center text-sm font-medium transition-colors ring-within focus-within:border-iris", type === t ? "border-iris bg-iris-soft text-ink" : "border-line-strong bg-surface text-ink-2 hover:text-ink")}>
               <input type="radio" name="shootType" value={t} checked={type === t} onChange={() => setType(t)} className="sr-only" />
               {SHOOT_TYPE_LABEL[t]}
             </label>

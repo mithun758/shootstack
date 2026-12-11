@@ -4,7 +4,7 @@ import { BUCKETS, storage } from "@/lib/services/storage";
 import { shotOf } from "./handovers";
 
 export async function listPassports(houseId: string) {
-  const items = await db.item.findMany({ where: { houseId, status: { not: "RETIRED" } }, orderBy: [{ category: "asc" }, { name: "asc" }], select: { id: true, name: true, serial: true, category: true, status: true, passport: { orderBy: { createdAt: "desc" }, select: { kind: true, payload: true, createdAt: true } } } });
+  const items = await db.item.findMany({ relationLoadStrategy: "join", where: { houseId, status: { not: "RETIRED" } }, orderBy: [{ category: "asc" }, { name: "asc" }], select: { id: true, name: true, serial: true, category: true, status: true, passport: { orderBy: { createdAt: "desc" }, select: { kind: true, payload: true, createdAt: true } } } });
   return items.map((i) => {
     const last = i.passport[0];
     const handovers = i.passport.filter((e) => e.kind === "HANDOVER");
@@ -21,7 +21,7 @@ export interface PassportEntryView {
 
 /** One item's full history, newest first, with photos signed for a few minutes. Scoped to the house in the query. */
 export async function getPassport(houseId: string, itemId: string) {
-  const item = await db.item.findFirst({ where: { id: itemId, houseId }, include: { passport: { orderBy: { createdAt: "desc" } } } });
+  const item = await db.item.findFirst({ relationLoadStrategy: "join", where: { id: itemId, houseId }, include: { passport: { orderBy: { createdAt: "desc" } } } });
   if (!item) return null;
   const paths = item.passport.flatMap((e) => ((e.payload as { photoPaths?: string[]; evidencePaths?: string[] }).photoPaths ?? (e.payload as { evidencePaths?: string[] }).evidencePaths ?? []));
   const urls = paths.length ? await storage.signedUrls(BUCKETS.conditionPhotos, [...new Set(paths)]).catch(() => ({}) as Record<string, string>) : {};

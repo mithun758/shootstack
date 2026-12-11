@@ -34,22 +34,29 @@ export function decodeSession(value: string | undefined): string | null {
   return userId;
 }
 
+let warned = false;
 export function devAuthEnabled(): boolean {
-  return process.env.NODE_ENV !== "production";
+  if (process.env.NODE_ENV !== "production") return true;
+  // Performance runs measure a production build, which still needs a way in. This is never honoured on Vercel,
+  // and must never be set on a real deployment: it lets anyone sign in as any seeded account.
+  if (process.env.PERF_DEV_AUTH === "1" && !process.env.VERCEL) {
+    if (!warned) { warned = true; console.warn("PERF_DEV_AUTH is on: dev sign-in is open in this production build. Use it only for local performance runs."); }
+    return true;
+  }
+  return false;
 }
 
 /** One database lookup per request, however many layouts, pages and actions ask for the session. */
 const loadUser = cache(async (userId: string) => {
-  const user = await db.user.findUnique({ where: { id: userId } });
-  if (!user || user.status !== "ACTIVE") return null;
-  // Only creators have a profile, so every other role skips that query.
-  const creator = user.role === "CREATOR" ? await db.creatorProfile.findUnique({ where: { userId: user.id } }) : null;
-  return { ...user, creator };
+  // One query, whatever the role: the user and (for creators) the profile together. Every page waits on this first.
+  return db.user.findFirst({ relationLoadStrategy: "join", where: { id: userId, status: "ACTIVE" }, include: { creator: true } });
 });
 
 export async function getSession() {
-  if (!devAuthEnabled()) return null;
+  // Reading the cookie first makes every page that asks who is signed in render per request. Without it, a build
+  // with sign-in off would freeze those pages into static redirects.
   const jar = await cookies();
+  if (!devAuthEnabled()) return null;
   const userId = decodeSession(jar.get(SESSION_COOKIE)?.value);
   return userId ? loadUser(userId) : null;
 }
@@ -58,5 +65,5 @@ export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSession>>>;
 
 /** Sets the session cookie. Used by dev sign-in and sign-up; a real OTP check will sit in front of it later. */
 export async function startSession(userId: string) {
-  (await cookies()).set(SESSION_COOKIE, encodeSession(userId), { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 12 });
+  (await cookies()).set(SESSION_COOKIE, encodeSession(userId), { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" && process.env.PERF_DEV_AUTH !== "1", maxAge: 60 * 60 * 12 });
 }

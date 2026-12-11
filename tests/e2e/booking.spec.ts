@@ -390,10 +390,13 @@ test("inbox shortcuts: R rejects with a reason, P approves part with a quote, A 
   await signInAs(page, "HOUSE_ADMIN");
   await page.goto("/inbox");
   await expect(page.getByRole("heading", { name: x.name })).toBeVisible();
+  await expect(page.locator('[data-ready="false"]')).toHaveCount(0, { timeout: 30_000 }); // sanity: it does become ready
 
   // R: reason is required, and typing the letter "a" in the box does not approve anything
-  await page.keyboard.press("r");
   const dlg = page.getByRole("dialog");
+  // The inbox says when its shortcuts are listening, and the hints are dimmed until then.
+  await expect(page.locator('[data-ready="true"]')).toBeVisible();
+  await page.keyboard.press("r");
   await expect(dlg.getByRole("heading", { name: "Reject this request?" })).toBeVisible();
   await shot(page, "inbox-reject-modal-1440");
   await dlg.getByRole("button", { name: "Reject request" }).click();

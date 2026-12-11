@@ -22,6 +22,8 @@ h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 600; }
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
 
 :focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-control); }
+/* A visually hidden control (radio, file) rings the label around it instead. */
+.ring-within:focus-within { box-shadow: var(--focus-ring); }
 
 /* Reduced motion: everything becomes a short fade. */
 @media (prefers-reduced-motion: reduce) {
@@ -54,3 +56,4 @@ h1, h2, h3, h4 { font-family: var(--font-heading); font-weight: 600; }
   .print-label { position: fixed; left: 0; top: 0; width: 62mm !important; max-width: none !important; border: 0 !important; padding: 2mm !important; }
   @page { margin: 6mm; }
 }
+

@@ -3,6 +3,8 @@ import { requireRole } from "@/lib/auth/guards";
 import { getCreatorShoot, listAddableItems, unavailableDays } from "@/lib/db/bookings";
 import { getFundingState } from "@/lib/db/payments";
 import { getConcernForCreator } from "@/lib/db/inspections";
+import { trackerEvents } from "@/lib/db/tracker";
+import { lineRentalPaise, rentalDays } from "@/lib/domain/pricing";
 import { appOrigin } from "@/lib/services/origin";
 import { bookingEligibility } from "@/lib/domain/eligibility";
 import { itemDepositPaise } from "@/lib/domain/deposit";
@@ -50,6 +52,15 @@ export default async function ShootPage({ params }: { params: Promise<{ id: stri
         status: booking.status, houseName: booking.house.name, returnAt: booking.returnAt?.toISOString() ?? null, overdue: booking.overdue, lateFeePaise: booking.lateFeePaise,
         deposit: dep ? { heldPaise: dep.heldPaise, deductedPaise: dep.deductedPaise, refundedPaise: dep.refundedPaise, status: dep.status } : null,
         concern: concern ? { status: concern.status, lines: concern.lines, response: concern.response, finalLines: concern.finalLines } : null,
+      };
+    }
+    if (booking.status !== "DRAFT") {
+      const days = booking.pickupAt && booking.returnAt ? rentalDays(booking.pickupAt, booking.returnAt) : 1;
+      const approved = booking.items.filter((l) => l.lineStatus !== "REJECTED");
+      flowBooking.tracker = {
+        events: await trackerEvents(user.id, booking.id),
+        rentalPaise: booking.quotePaise ?? approved.reduce((sum, l) => sum + lineRentalPaise(l.dayRatePaise, days), 0),
+        deposit: booking.deposit ? { heldPaise: booking.deposit.heldPaise - booking.deposit.deductedPaise, status: booking.deposit.status } : { expectedPaise: approved.reduce((sum, l) => sum + l.depositPaise, 0) },
       };
     }
     if (booking.status === "DRAFT") {

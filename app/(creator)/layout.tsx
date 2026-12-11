@@ -1,6 +1,8 @@
 import { requireRole } from "@/lib/auth/guards";
 import { TopShell } from "@/components/shell/top-shell";
 import { StatusPill } from "@/components/ui/status-pill";
+import { Suspense } from "react";
+import { ActiveRentalBar } from "@/components/creator/active-rental-bar";
 
 export default async function CreatorLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole("CREATOR");
@@ -13,5 +15,10 @@ export default async function CreatorLayout({ children }: { children: React.Reac
       </div>
     </div>
   );
-  return <TopShell role="CREATOR" nav={[{ href: "/shoots", label: "Shoots" }, { href: "/wallet", label: "Deposits" }]} banner={banner}>{children}</TopShell>;
+  return (
+    <TopShell role="CREATOR" nav={[{ href: "/shoots", label: "Shoots" }, { href: "/wallet", label: "Deposits" }]} banner={banner}
+      footer={<Suspense fallback={null}><ActiveRentalBar creatorId={user.id} /></Suspense>}>
+      {children}
+    </TopShell>
+  );
 }

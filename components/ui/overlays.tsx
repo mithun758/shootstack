@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { Dialog } from "radix-ui";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { duration, ease, spring } from "@/components/motion/presets";
@@ -9,18 +9,19 @@ import { duration, ease, spring } from "@/components/motion/presets";
 type Props = { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: React.ReactNode };
 
 function Shell({ open, onOpenChange, title, description, children, panelClass, from }: Props & { panelClass: string; from: { x?: number | string; y?: number | string; scale?: number } }) {
+  const calm = useReducedMotion();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
         {open && (
           <Dialog.Portal forceMount>
             <Dialog.Overlay asChild>
-              <motion.div className="fixed inset-0 z-40 bg-[var(--scrim)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: duration.base }} />
+              <motion.div className="fixed inset-0 z-40 bg-[var(--scrim)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: calm ? duration.reduced : duration.base }} />
             </Dialog.Overlay>
             <Dialog.Content asChild>
               <motion.div className={cn("fixed z-50 border border-line bg-elevated text-ink shadow-elevated", panelClass)}
                 initial={{ opacity: 0, ...from }} animate={{ opacity: 1, x: 0, y: 0, scale: 1 }} exit={{ opacity: 0, ...from }}
-                transition={{ ...spring, opacity: { duration: duration.quick, ease: ease.standard } }}>
+                transition={{ ...spring, opacity: { duration: calm ? duration.reduced : duration.quick, ease: ease.standard } }}>
                 <div className="flex items-start justify-between gap-4 border-b border-line p-4">
                   <div>
                     <Dialog.Title className="font-heading text-lg font-semibold">{title}</Dialog.Title>

@@ -31,7 +31,7 @@ const missingOf = (checklist: unknown): string[] => Object.entries((checklist ??
 
 async function loadBooking(where: Prisma.BookingWhereInput) {
   return db.booking.findFirst({
-    where,
+    relationLoadStrategy: "join", where,
     include: {
       creator: { select: { name: true } }, house: { select: { name: true } }, deposit: true, concern: true,
       items: { where: { lineStatus: "APPROVED" }, orderBy: { item: { name: "asc" } }, include: { item: true, handovers: true } },
@@ -55,7 +55,7 @@ export interface ReturnRow {
 
 export async function listReturns(houseId: string) {
   const bookings = await db.booking.findMany({
-    where: { houseId, status: { in: ["RETURNED_PENDING_INSPECTION", "INSPECTED", "SETTLED"] } },
+    relationLoadStrategy: "join", where: { houseId, status: { in: ["RETURNED_PENDING_INSPECTION", "INSPECTED", "SETTLED"] } },
     orderBy: { createdAt: "desc" }, take: 60,
     include: { creator: { select: { name: true } }, deposit: true, concern: true, items: { where: { lineStatus: "APPROVED" }, include: { handovers: { where: { type: "RETURN" } } } } },
   });
@@ -121,7 +121,7 @@ export async function getConcernForCreator(creatorId: string, bookingId: string)
  * recorded before this runs, so a provider failure leaves a visible "refund pending" that can simply be retried.
  */
 async function refundRemainder(admin: SessionUser, bookingId: string): Promise<Result<{ refundedPaise: number }>> {
-  const b = await db.booking.findUnique({ where: { id: bookingId }, include: { deposit: true, payments: { where: { kind: "DEPOSIT", status: "PAID" } } } });
+  const b = await db.booking.findUnique({ where: { id: bookingId }, include: { house: { select: { name: true } }, deposit: true, payments: { where: { kind: "DEPOSIT", status: "PAID" } } } });
   if (!b) return fail("We could not find that booking.");
   const dep = b.deposit;
   const owed = dep ? dep.heldPaise - dep.deductedPaise - dep.refundedPaise : 0;
@@ -147,7 +147,7 @@ async function refundRemainder(admin: SessionUser, bookingId: string): Promise<R
       await tx.auditLog.create({ data: { actorId: admin.id, action: "refund.sent", entity: "Booking", entityId: b.id, after: { amountPaise: owed, refundRef } } });
       const fresh = await tx.booking.findUniqueOrThrow({ where: { id: b.id } });
       if (fresh.status === "INSPECTED") await applyTransition(tx, fresh as never, "SETTLE", actorOf(admin), { depositRefundedPaise: owed });
-      await notify(tx, { userId: b.creatorId, type: "DEPOSIT_RELEASED", payload: { bookingId: b.id, code: b.code, refundedPaise: (dep?.refundedPaise ?? 0) + owed, deductedPaise: dep?.deductedPaise ?? 0 } });
+      await notify(tx, { userId: b.creatorId, type: "DEPOSIT_RELEASED", payload: { bookingId: b.id, code: b.code, houseName: b.house.name, href: b.briefId ? `/shoots/${b.briefId}` : "/shoots", refundedPaise: (dep?.refundedPaise ?? 0) + owed, deductedPaise: dep?.deductedPaise ?? 0 } });
     });
   } catch (e) {
     if (e instanceof TransitionError) return fail(e.message);
@@ -195,7 +195,7 @@ export async function retryRefund(admin: SessionUser, bookingId: string): Promis
 export async function raiseConcern(admin: SessionUser, bookingId: string, lines: ConcernLine[]): Promise<Result> {
   if (!isAdmin(admin)) return fail("You do not have access to do that.");
   return db.$transaction(async (tx) => {
-    const b = await tx.booking.findFirst({ where: { id: bookingId, houseId: admin.houseId! }, include: { deposit: true, concern: true, items: { where: { lineStatus: "APPROVED" }, include: { item: true, handovers: { where: { type: "RETURN" } } } } } });
+    const b = await tx.booking.findFirst({ where: { id: bookingId, houseId: admin.houseId! }, include: { house: { select: { name: true } }, deposit: true, concern: true, items: { where: { lineStatus: "APPROVED" }, include: { item: true, handovers: { where: { type: "RETURN" } } } } } });
     if (!b) return fail("We could not find that booking.");
     if (b.status !== "RETURNED_PENDING_INSPECTION") return fail("This booking is not waiting for inspection.");
     if (b.concern) return fail("A concern has already been raised for this booking.");
@@ -212,7 +212,7 @@ export async function raiseConcern(admin: SessionUser, bookingId: string, lines:
 
     await tx.damageConcern.create({ data: { bookingId: b.id, lines: lines.map((l) => ({ itemId: l.itemId, description: l.description.trim(), amountPaise: l.amountPaise, evidencePaths: l.evidencePaths })) as Prisma.InputJsonArray, raisedBy: admin.id } });
     await tx.auditLog.create({ data: { actorId: admin.id, action: "concern.raised", entity: "Booking", entityId: b.id, after: { items: lines.length, totalPaise: totalPaise(lines) } } });
-    await notify(tx, { userId: b.creatorId, type: "CONCERN_RAISED", payload: { bookingId: b.id, code: b.code, items: lines.map((l) => damaged.find((d) => d.itemId === l.itemId)?.item.name ?? "Item"), totalPaise: totalPaise(lines) } });
+    await notify(tx, { userId: b.creatorId, type: "CONCERN_RAISED", payload: { bookingId: b.id, code: b.code, houseName: b.house.name, href: b.briefId ? `/shoots/${b.briefId}` : "/shoots", items: lines.map((l) => damaged.find((d) => d.itemId === l.itemId)?.item.name ?? "Item"), totalPaise: totalPaise(lines) } });
     return { ok: true as const };
   });
 }
@@ -245,7 +245,7 @@ export async function settleConcern(admin: SessionUser, bookingId: string, final
   let deducted = 0;
   try {
     const step1 = await db.$transaction(async (tx) => {
-      const b = await tx.booking.findFirst({ where: { id: bookingId, houseId: admin.houseId! }, include: { deposit: true, concern: true, items: { include: { item: true } } } });
+      const b = await tx.booking.findFirst({ where: { id: bookingId, houseId: admin.houseId! }, include: { house: { select: { name: true } }, deposit: true, concern: true, items: { include: { item: true } } } });
       if (!b?.concern) return fail("We could not find a concern on that booking.");
       if (!canSettle(b.concern.status)) return fail("This concern has already been settled.");
       if (!b.deposit) return fail("There is no deposit held for this booking.");
@@ -263,7 +263,7 @@ export async function settleConcern(admin: SessionUser, bookingId: string, final
       }
       await applyTransition(tx, b as never, "INSPECT", actorOf(admin), { outcome: "concern", deductedPaise: deducted });
       await tx.auditLog.create({ data: { actorId: admin.id, action: "concern.settled", entity: "Booking", entityId: b.id, after: { deductedPaise: deducted } } });
-      await notify(tx, { userId: b.creatorId, type: "CONCERN_SETTLED", payload: { bookingId: b.id, code: b.code, deductedPaise: deducted, refundPaise: b.deposit.heldPaise - deducted } });
+      await notify(tx, { userId: b.creatorId, type: "CONCERN_SETTLED", payload: { bookingId: b.id, code: b.code, houseName: b.house.name, href: b.briefId ? `/shoots/${b.briefId}` : "/shoots", deductedPaise: deducted, refundPaise: b.deposit.heldPaise - deducted } });
       return { ok: true as const };
     });
     if (!step1.ok) return step1;

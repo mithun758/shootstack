@@ -1,5 +1,5 @@
 "use client";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertTriangle, Archive, CheckCircle2, Clock, Hammer, PackageCheck, Truck, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { duration } from "@/components/motion/presets";
@@ -42,6 +42,7 @@ export const STATUS: Record<string, { tone: Tone; label: string; icon: LucideIco
 
 /** Colour never stands alone: every pill has an icon and a label. */
 export function StatusPill({ status, className }: { status: keyof typeof STATUS | string; className?: string }) {
+  const calm = useReducedMotion();
   const s = STATUS[status] ?? { tone: "slate" as Tone, label: status, icon: Clock };
   const Icon = s.icon;
   return (
@@ -50,7 +51,7 @@ export function StatusPill({ status, className }: { status: keyof typeof STATUS 
         <motion.span
           key={status}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          transition={{ duration: duration.quick }}
+          transition={{ duration: calm ? duration.reduced : duration.quick }}
           className="inline-flex items-center gap-1.5 rounded-chip px-2 py-1 text-xs font-medium"
           style={{ color: `var(--${s.tone})`, background: `color-mix(in srgb, var(--${s.tone}) 14%, transparent)` }}
         >

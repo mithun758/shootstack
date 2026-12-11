@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { duration, ease, stagger } from "@/components/motion/presets";
 
@@ -25,8 +25,9 @@ export interface Column<T> { key: string; header: string; align?: "left" | "righ
 export function DataTable<T extends { id: string }>({ columns, rows, loading, empty, onRowClick }: {
   columns: Column<T>[]; rows: T[]; loading?: boolean; empty?: React.ReactNode; onRowClick?: (row: T) => void;
 }) {
+  const calm = useReducedMotion();
   return (
-    <div className="overflow-x-auto rounded-card border border-line bg-surface">
+    <div className="overflow-x-auto rounded-card border border-line bg-surface" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
       <table className="w-full min-w-[560px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-line text-xs text-ink-2">
@@ -41,7 +42,7 @@ export function DataTable<T extends { id: string }>({ columns, rows, loading, em
           ))}
           {!loading && rows.map((row, i) => (
             <motion.tr key={row.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: duration.base, ease: ease.standard, delay: stagger.list(i) }}
+              transition={{ duration: calm ? duration.reduced : duration.base, ease: ease.standard, delay: calm ? 0 : stagger.list(i) }}
               tabIndex={onRowClick ? 0 : undefined} onClick={() => onRowClick?.(row)}
               onKeyDown={(e) => { if (onRowClick && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onRowClick(row); } }}
               className={cn("border-b border-line last:border-0", onRowClick && "cursor-pointer hover:bg-elevated")}>

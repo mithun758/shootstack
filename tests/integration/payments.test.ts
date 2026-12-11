@@ -66,6 +66,7 @@ run("payments and funding against real Postgres", () => {
     await db.booking.deleteMany({ where: { id: { in: bs } } });
     await db.item.deleteMany({ where: { houseId: houseA } });
     const cids = [ana, ben].map((u) => u.id);
+    await db.notification.deleteMany({ where: { userId: { in: [...cids, ops.id, adminA.id, adminB.id] } } });
     await db.creatorProfile.deleteMany({ where: { userId: { in: cids } } });
     await db.user.deleteMany({ where: { id: { in: [...cids, ops.id, adminA.id, adminB.id] } } });
     await db.rentalHouse.deleteMany({ where: { id: { in: [houseA, houseB] } } });

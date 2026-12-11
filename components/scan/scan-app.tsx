@@ -1,4 +1,5 @@
 "use client";
+import { useSpring } from "@/components/motion/use-spring";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -38,7 +39,7 @@ export function ScanApp({ houseName, pickups, out }: { houseName: string; pickup
   React.useEffect(() => { headingRef.current?.focus(); }, [view]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col px-4 pb-6 pt-4">
+    <main className="mx-auto flex min-h-dvh max-w-[520px] flex-col px-4 pb-6 pt-4">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={view} {...fadeUp} className="flex flex-1 flex-col">
           {view === "home" && <Home houseName={houseName} pickups={pickups} out={out} onOpen={(b, p) => { setBookingId(b.id); setPhase(p); go("booking"); }} />}
@@ -48,7 +49,7 @@ export function ScanApp({ houseName, pickups, out }: { houseName: string; pickup
           {view === "done" && done && <DoneView ref={headingRef} done={done} onNext={() => go(done.completedBooking ? "home" : "scan")} onHome={() => go("home")} />}
         </motion.div>
       </AnimatePresence>
-    </div>
+    </main>
   );
 }
 
@@ -307,10 +308,11 @@ const Footer = ({ children }: { children: React.ReactNode }) => <div className="
 
 const DoneView = React.forwardRef<HTMLHeadingElement, { done: Done; onNext: () => void; onHome: () => void }>(function DoneView({ done, onNext, onHome }, ref) {
   const verb = done.phase === "PICKUP" ? "Pickup" : "Return";
+  const calmSpring = useSpring();
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex flex-1 flex-col items-center justify-center text-center">
-        <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring} className="flex size-24 items-center justify-center rounded-full text-mint" style={{ background: "color-mix(in srgb, var(--mint) 14%, transparent)" }}><PackageCheck size={48} strokeWidth={1.5} aria-hidden /></motion.div>
+        <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={calmSpring} className="flex size-24 items-center justify-center rounded-full text-mint" style={{ background: "color-mix(in srgb, var(--mint) 14%, transparent)" }}><PackageCheck size={48} strokeWidth={1.5} aria-hidden /></motion.div>
         <Heading ref={ref}>{verb} recorded</Heading>
         <p className="mt-2 text-lg">{done.name}</p>
         <p className="mt-1 text-ink-2">{IST.format(new Date(done.scannedAt))}</p>

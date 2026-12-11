@@ -1,0 +1,83 @@
+import { formatInr } from "./money";
+import { IST } from "./time";
+
+export type NotificationType =
+  | "NEW_REQUEST" | "REQUEST_SENT" | "KIT_READY" | "KYC_ACTIVE" | "KYC_REJECTED"
+  | "BOOKING_APPROVED" | "BOOKING_REJECTED" | "BOOKING_CANCELLED" | "PAYMENT_RECEIVED" | "BOOKING_FUNDED"
+  | "PICKUP_REMINDER" | "PICKED_UP" | "RETURNED"
+  | "OVERDUE_REMINDER" | "OVERDUE_ALERT" | "NEXT_BOOKING_AT_RISK"
+  | "CONCERN_RAISED" | "CONCERN_RESPONDED" | "CONCERN_SETTLED" | "DEPOSIT_RELEASED" | "REFUND_PENDING";
+
+export type Tone = "info" | "success" | "warning" | "alert";
+export interface Rendered { title: string; body: string; href: string; tone: Tone }
+export type Payload = Record<string, unknown>;
+
+const s = (v: unknown, fallback = ""): string => (typeof v === "string" && v ? v : fallback);
+const n = (v: unknown): number => (typeof v === "number" ? v : 0);
+const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+const day = (iso: unknown) => (typeof iso === "string" ? IST.format(new Date(iso)).split(",")[0] : "");
+const at = (iso: unknown) => (typeof iso === "string" ? IST.format(new Date(iso)) : "");
+const items = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more`);
+
+/**
+ * Words for every notification, in one place so the tone stays the same everywhere.
+ * Short, calm, UK English. Says what happened and what is next, and never assigns blame.
+ */
+export function render(type: NotificationType, p: Payload): Rendered {
+  const code = s(p.code);
+  const house = s(p.houseName, "the house");
+  const href = s(p.href, "/");
+  switch (type) {
+    case "NEW_REQUEST":
+      return { title: "New booking request", body: `${s(p.renter, "A creator")} asked for ${n(p.items)} ${n(p.items) === 1 ? "item" : "items"} from ${day(p.pickupAt)}.`, href: s(p.href, "/inbox"), tone: "info" };
+    case "REQUEST_SENT":
+      return { title: "Request sent", body: `${house} will review it and let you know.`, href, tone: "info" };
+    case "KIT_READY":
+      return { title: "Your kit is ready", body: `We have put a kit together from ${house}. Review it and choose your dates.`, href, tone: "success" };
+    case "KYC_ACTIVE":
+      return { title: "You are verified", body: "Your ID has been checked. You can start booking gear.", href: s(p.href, "/shoots"), tone: "success" };
+    case "KYC_REJECTED":
+      return { title: "We could not verify your account", body: "Contact us and we will help sort it out.", href: s(p.href, "/shoots"), tone: "warning" };
+    case "BOOKING_APPROVED":
+      return p.partial
+        ? { title: "Part of your request is approved", body: `${house} approved some items with a quote of ${formatInr(n(p.quotePaise))}. Your dates are held.`, href, tone: "success" }
+        : { title: "Request approved", body: `${house} approved ${code}. Your dates are held. Payment is the next step.`, href, tone: "success" };
+    case "BOOKING_REJECTED":
+      return { title: "Request not approved", body: `${house} could not take ${code}${s(p.reason) ? `: ${s(p.reason)}` : "."}`, href, tone: "warning" };
+    case "BOOKING_CANCELLED":
+      return { title: "Booking cancelled", body: `${code} was cancelled.`, href, tone: "info" };
+    case "PAYMENT_RECEIVED":
+      return { title: s(p.kind) === "DEPOSIT" ? "Deposit received" : "Rental payment received", body: `${formatInr(n(p.amountPaise))} received for ${code}${s(p.payer) === "AGENCY" ? " from the agency" : ""}.`, href, tone: "success" };
+    case "BOOKING_FUNDED":
+      return { title: "Booking confirmed", body: `${code} is fully paid. Pickup is ${at(p.pickupAt)} at ${s(p.pickupLocation, house)}.`, href, tone: "success" };
+    case "PICKUP_REMINDER":
+      return { title: s(p.when) === "today" ? "Pickup today" : "Pickup tomorrow", body: `${code} is ready from ${at(p.pickupAt)} at ${s(p.pickupLocation, house)}.`, href, tone: "info" };
+    case "PICKED_UP":
+      return { title: "Gear picked up", body: `${code} is out on a shoot. It is due back ${at(p.returnAt)}.`, href, tone: "info" };
+    case "RETURNED":
+      return { title: s(p.audience) === "house" ? "Gear is back and ready to inspect" : "Gear is back", body: s(p.audience) === "house" ? `${code} has been scanned in. Check it and release the deposit.` : `${house} is checking ${code}. Your deposit comes back as soon as that is done.`, href, tone: "info" };
+    case "OVERDUE_REMINDER": {
+      const stage = n(p.stage);
+      const fee = n(p.lateFeePaise);
+      const what = items(list(p.items));
+      return { title: stage === 0 ? "Return due now" : stage === 1 ? "Return is 2 hours past due" : "Return is a day past due", body: `${code}${what ? ` (${what})` : ""} is past its return time. Please bring it back to ${house} as soon as you can.${fee > 0 ? ` Late fee so far: ${formatInr(fee)}.` : ""}`, href, tone: stage === 0 ? "warning" : "alert" };
+    }
+    case "OVERDUE_ALERT":
+      return { title: "Booking is overdue", body: `${s(p.renter, "A renter")} has not returned ${items(list(p.outstanding)) || code} yet.`, href: s(p.href, "/concerns"), tone: "alert" };
+    case "NEXT_BOOKING_AT_RISK":
+      return { title: "Next booking at risk", body: `${s(p.itemName, "An item")} is still out, and ${s(p.nextCode, "its next booking")} starts ${at(p.nextStart)}.`, href: s(p.href, "/calendar"), tone: "alert" };
+    case "CONCERN_RAISED":
+      return { title: "Concern raised", body: `${house} raised a concern on ${items(list(p.items)) || code} for ${formatInr(n(p.totalPaise))}. You can respond once.`, href, tone: "warning" };
+    case "CONCERN_RESPONDED":
+      return { title: "Creator responded", body: `The creator replied to the concern on ${code}. You can settle it now.`, href: s(p.href, "/concerns"), tone: "info" };
+    case "CONCERN_SETTLED":
+      return { title: "Concern settled", body: `${formatInr(n(p.deductedPaise))} was taken for ${code}. ${formatInr(n(p.refundPaise))} of your deposit is on its way back.`, href, tone: "info" };
+    case "DEPOSIT_RELEASED":
+      return { title: n(p.deductedPaise) > 0 ? "Deposit settled" : "Deposit released", body: n(p.deductedPaise) > 0 ? `${formatInr(n(p.refundedPaise))} has been returned for ${code}.` : `Your full deposit of ${formatInr(n(p.refundedPaise))} has been returned for ${code}.`, href, tone: "success" };
+    case "REFUND_PENDING":
+      return { title: "A refund is waiting", body: `The refund of ${formatInr(n(p.amountPaise))} for ${code} has not gone through yet. Retry it from Returns.`, href: s(p.href, "/concerns"), tone: "warning" };
+  }
+}
+
+/** One line for WhatsApp, where there is no layout: the title, the body, and where to go. */
+export const whatsappText = (r: Rendered, origin: string): string => `${r.title}\n${r.body}${r.href ? `\n${origin}${r.href}` : ""}`;

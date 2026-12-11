@@ -331,12 +331,12 @@ test("the overdue job over real HTTP: closed without the secret, idempotent with
   const flagged = await db.booking.findUniqueOrThrow({ where: { id: b.id } });
   expect(flagged).toMatchObject({ overdue: true, status: "PICKED_UP" });
   expect(flagged.lateFeePaise).toBe(200_000); // 3 hours late, past the grace: one block
-  const reminders = await db.notification.count({ where: { userId: ana.id, type: "OVERDUE_REMINDER" } });
+  const reminders = await db.notification.count({ where: { userId: ana.id, type: "OVERDUE_REMINDER", channel: "IN_APP" } });
   expect(reminders).toBe(1);
 
   const again = await (await request.post("/api/cron/overdue", { headers: { authorization: `Bearer ${secret}` } })).json();
   expect(again).toMatchObject({ ok: true, flagged: 0, reminders: 0 }); // nothing new on a second run
-  expect(await db.notification.count({ where: { userId: ana.id, type: "OVERDUE_REMINDER" } })).toBe(1);
+  expect(await db.notification.count({ where: { userId: ana.id, type: "OVERDUE_REMINDER", channel: "IN_APP" } })).toBe(1);
 });
 
 test("who may do what: staff, admins and creators stay in their lanes, on pages and on the photo upload", async ({ browser, request }) => {

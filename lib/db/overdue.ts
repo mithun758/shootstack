@@ -17,7 +17,7 @@ export async function runOverdueCheck(now: Date = new Date(), opts: { houseIds?:
     where: { status: "PICKED_UP", returnAt: { not: null, lt: now }, ...(opts.houseIds ? { houseId: { in: opts.houseIds } } : {}), ...(opts.bookingIds ? { id: { in: opts.bookingIds } } : {}) },
     include: {
       creator: { select: { name: true } },
-      house: { select: { lateFeePerDayPct: true, lateGraceMinutes: true } },
+      house: { select: { name: true, lateFeePerDayPct: true, lateGraceMinutes: true } },
       items: { where: { lineStatus: "APPROVED" }, include: { item: { select: { name: true } }, handovers: { where: { type: "RETURN" }, select: { scannedAt: true } } } },
     },
   });
@@ -47,7 +47,7 @@ export async function runOverdueCheck(now: Date = new Date(), opts: { houseIds?:
       const claimed = await db.booking.updateMany({ where: { id: b.id, OR: [{ lastReminderAt: null }, { lastReminderAt: b.lastReminderAt }] }, data: { lastReminderAt: now } });
       if (claimed.count === 1) {
         out.reminders++;
-        await notify(db, { userId: b.creatorId, type: "OVERDUE_REMINDER", payload: { bookingId: b.id, code: b.code, stage, when: REMINDER_LABEL[stage], items: outstanding.map((l) => l.item.name), lateFeePaise: fee } });
+        await notify(db, { userId: b.creatorId, type: "OVERDUE_REMINDER", payload: { bookingId: b.id, code: b.code, houseName: b.house.name, href: b.briefId ? `/shoots/${b.briefId}` : "/shoots", stage, when: REMINDER_LABEL[stage], items: outstanding.map((l) => l.item.name), lateFeePaise: fee } });
       }
     }
 

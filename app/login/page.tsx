@@ -7,6 +7,9 @@ import type { Role } from "@prisma/client";
 
 const ORDER: Role[] = ["CREATOR", "HOUSE_ADMIN", "WAREHOUSE", "OPS", "AGENCY"];
 
+// Depends on the environment and the database, never on the build.
+export const dynamic = "force-dynamic";
+
 export default async function Login() {
   if (!devAuthEnabled()) notFound();
   const users = await db.user.findMany({ include: { creator: true, house: true }, orderBy: { phone: "asc" } });

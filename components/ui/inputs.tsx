@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { UploadCloud } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { spring } from "@/components/motion/presets";
@@ -57,6 +57,7 @@ export function DropZone({ label, accept, onFiles, error, state = "idle", hint }
   label: string; accept?: string; onFiles: (f: File[]) => void; error?: string; hint?: string; state?: "idle" | "loading";
 }) {
   const [over, setOver] = React.useState(false);
+  const calm = useReducedMotion();
   const input = React.useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-1.5">
@@ -68,7 +69,7 @@ export function DropZone({ label, accept, onFiles, error, state = "idle", hint }
         <UploadCloud size={24} strokeWidth={1.5} className={over ? "text-iris-text" : "text-ink-2"} aria-hidden />
         <span className="text-sm font-medium">{label}</span>
         <span className="text-xs text-ink-2">{hint ?? "Drop a file here or choose one"}</span>
-        {state === "loading" && (
+        {state === "loading" && !calm && (
           <motion.span aria-hidden className="absolute inset-x-0 top-0 h-px bg-iris" initial={{ y: 0 }} animate={{ y: 120 }}
             transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }} />
         )}
@@ -116,12 +117,12 @@ export function FileField({ label, name, accept, error, hint }: { label: string;
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-xs font-medium text-ink-2">{label}</label>
-      <label htmlFor={id} className={cn("flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control border border-dashed bg-sunken px-3 text-sm transition-colors hover:border-ink-3 focus-within:border-iris", error ? "border-coral" : "border-line-strong")}>
+      <label htmlFor={id} className={cn("flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control border border-dashed bg-sunken px-3 text-sm transition-colors hover:border-ink-3 ring-within focus-within:border-iris", error ? "border-coral" : "border-line-strong")}>
+        <input id={id} name={name} type="file" accept={accept} className="sr-only" aria-describedby={note ? `${id}-note` : undefined} aria-invalid={!!error || undefined}
+          onChange={(e) => setFileName(e.target.files?.[0]?.name)} />
         <UploadCloud size={18} strokeWidth={1.5} aria-hidden className="shrink-0 text-ink-2" />
         <span className={cn("min-w-0 truncate", fileName ? "text-ink" : "text-ink-2")}>{fileName ?? "Choose a file"}</span>
       </label>
-      <input id={id} name={name} type="file" accept={accept} className="sr-only" aria-describedby={note ? `${id}-note` : undefined} aria-invalid={!!error || undefined}
-        onChange={(e) => setFileName(e.target.files?.[0]?.name)} />
       {note && <p id={`${id}-note`} className={cn("text-xs", error ? "text-coral" : "text-ink-2")}>{note}</p>}
     </div>
   );

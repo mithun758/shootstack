@@ -47,6 +47,7 @@ run("booking flow against real Postgres", () => {
     await db.booking.deleteMany({ where: { id: { in: ids } } });
     const creators = await db.creatorProfile.findMany({ where: { name: { startsWith: tag } }, select: { userId: true } });
     const cids = creators.map((c) => c.userId);
+    await db.notification.deleteMany({ where: { OR: [{ userId: { in: [...cids, ops?.id, adminA?.id, adminB?.id].filter(Boolean) as string[] } }] } });
     await db.brief.deleteMany({ where: { creatorId: { in: cids } } });
     await db.creatorProfile.deleteMany({ where: { userId: { in: cids } } });
     await db.item.deleteMany({ where: { houseId: { in: [houseA, houseB] } } });

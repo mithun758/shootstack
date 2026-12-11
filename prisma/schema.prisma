@@ -1,6 +1,6 @@
 generator client {
   provider        = "prisma-client-js"
-  previewFeatures = ["postgresqlExtensions"]
+  previewFeatures = ["postgresqlExtensions", "relationJoins"]
 }
 
 datasource db {
@@ -127,6 +127,8 @@ model User {
   phone         String          @unique
   role          Role
   status        UserStatus      @default(ACTIVE)
+  /// Explicit consent to WhatsApp updates. Never assumed.
+  whatsappOptIn Boolean         @default(false)
   houseId       String?         @db.Uuid
   createdAt     DateTime        @default(now()) @db.Timestamptz
   creator       CreatorProfile?
@@ -343,9 +345,14 @@ model Notification {
   channel   Channel
   readAt    DateTime? @db.Timestamptz
   createdAt DateTime  @default(now()) @db.Timestamptz
+  /// WhatsApp rows are an outbox: null until the provider accepted the message.
+  sentAt    DateTime? @db.Timestamptz
+  attempts  Int       @default(0)
+  lastError String?
   user      User      @relation(fields: [userId], references: [id])
 
   @@index([userId, readAt])
+  @@index([channel, sentAt])
 }
 
 model AuditLog {

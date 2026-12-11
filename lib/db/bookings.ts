@@ -9,6 +9,8 @@ import { itemDepositPaise } from "@/lib/domain/deposit";
 import { bookingWindow, kitSummary, lineRentalPaise, rentalDays } from "@/lib/domain/pricing";
 import { bookingEligibility } from "@/lib/domain/eligibility";
 import { suggestKit } from "@/lib/domain/kit";
+import { notifyTransition } from "@/lib/services/status-notifications";
+import { notifyAll } from "@/lib/services/notifications";
 import type { SessionUser } from "@/lib/auth/session";
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
@@ -29,6 +31,8 @@ export async function applyTransition(
   const r = await tx.booking.updateMany({ where: { id: booking.id, status: booking.status }, data: { status: to, ...extra } });
   if (r.count !== 1) throw new TransitionError("This booking just changed. Refresh to see the latest.", "ILLEGAL_MOVE");
   await tx.auditLog.create({ data: { actorId: audit.actorId, action: audit.action, entity: audit.entity, entityId: audit.entityId, before: audit.before, after: audit.after as Prisma.InputJsonObject } });
+  // Every status change tells the people it concerns, in the same transaction as the change itself.
+  await notifyTransition(tx, booking.id, event, { actorId: audit.actorId, reason: typeof payload.reason === "string" ? payload.reason : undefined, partial: payload.partial === true, quotePaise: typeof payload.quotePaise === "number" ? payload.quotePaise : undefined });
   return to;
 }
 
@@ -39,14 +43,14 @@ const stateOf = (b: { id: string; status: never | string; creatorId: string; hou
 
 export async function listKitQueue() {
   return db.brief.findMany({
-    where: { status: "SUBMITTED" }, orderBy: { createdAt: "asc" },
+    relationLoadStrategy: "join", where: { status: "SUBMITTED" }, orderBy: { createdAt: "asc" },
     include: { creator: { select: { name: true, socialHandle: true } } },
   });
 }
 
 export async function houseOptionsForKit(shootType: string) {
   const [houses, template] = await Promise.all([
-    db.rentalHouse.findMany({ orderBy: { name: "asc" }, include: { items: { where: { status: "AVAILABLE" }, orderBy: [{ category: "asc" }, { name: "asc" }] } } }),
+    db.rentalHouse.findMany({ relationLoadStrategy: "join", orderBy: { name: "asc" }, include: { items: { where: { status: "AVAILABLE" }, orderBy: [{ category: "asc" }, { name: "asc" }] } } }),
     db.kitTemplate.findUnique({ where: { shootType } }),
   ]);
   const lines = (template?.lines ?? []) as { category: string; qty: number }[];
@@ -73,6 +77,8 @@ export async function sendKit(ops: SessionUser, args: { briefId: string; houseId
       });
       await tx.brief.update({ where: { id: brief.id }, data: { status: "KIT_SENT" } });
       await tx.auditLog.create({ data: { actorId: ops.id, action: "kit.sent", entity: "Booking", entityId: booking.id, after: { briefId: brief.id, houseId: args.houseId, items: items.length } } });
+      const house = await tx.rentalHouse.findUniqueOrThrow({ where: { id: args.houseId }, select: { name: true } });
+      await notifyAll(tx, [{ userId: brief.creatorId, type: "KIT_READY", payload: { bookingId: booking.id, code: booking.code, houseName: house.name, href: `/shoots/${brief.id}` } }]);
       return { ok: true as const, bookingId: booking.id };
     });
   } catch (e) {
@@ -85,7 +91,7 @@ export async function sendKit(ops: SessionUser, args: { briefId: string; houseId
 
 export function listCreatorShoots(creatorId: string) {
   return db.brief.findMany({
-    where: { creatorId }, orderBy: { createdAt: "desc" },
+    relationLoadStrategy: "join", where: { creatorId }, orderBy: { createdAt: "desc" },
     include: { bookings: { select: { id: true, code: true, status: true, pickupAt: true, returnAt: true, _count: { select: { items: true } } } } },
   });
 }
@@ -94,7 +100,7 @@ export async function getCreatorShoot(creatorId: string, briefId: string) {
   const brief = await db.brief.findFirst({ where: { id: briefId, creatorId } }); // ownership in the query
   if (!brief) return null;
   const booking = await db.booking.findFirst({
-    where: { briefId: brief.id, creatorId, status: { not: "CANCELLED" } },
+    relationLoadStrategy: "join", where: { briefId: brief.id, creatorId, status: { not: "CANCELLED" } },
     include: { house: { select: { id: true, name: true, bufferHours: true, pickupLocation: true } }, items: { include: { item: true }, orderBy: { item: { name: "asc" } } }, deposit: true },
   });
   return { brief, booking };
@@ -187,7 +193,7 @@ export interface InboxRequest {
 /** Pending requests for one house, each line checked against the house's current reservations. */
 export async function listInbox(houseId: string): Promise<InboxRequest[]> {
   const bookings = await db.booking.findMany({
-    where: { houseId, status: "PENDING_APPROVAL", pickupAt: { not: null }, returnAt: { not: null } }, orderBy: { createdAt: "asc" },
+    relationLoadStrategy: "join", where: { houseId, status: "PENDING_APPROVAL", pickupAt: { not: null }, returnAt: { not: null } }, orderBy: { createdAt: "asc" },
     include: { creator: { select: { name: true, socialHandle: true } }, house: { select: { bufferHours: true } }, items: { include: { item: true }, orderBy: { item: { name: "asc" } } } },
   });
   if (bookings.length === 0) return [];

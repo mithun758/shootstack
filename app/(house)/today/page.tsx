@@ -1,11 +1,11 @@
-import { EmptyState } from "@/components/ui/data";
-import { PageHeader } from "@/components/shell/house-shell";
+import { Suspense } from "react";
+import { requireHouseId, requireRole } from "@/lib/auth/guards";
+import { todayBoard } from "@/lib/db/today";
+import { TodayBoard } from "@/components/today/today-board";
 
-export default function Today() {
-  return (
-    <>
-      <PageHeader title="Today" subtitle="Pickups, returns and anything overdue." />
-      <EmptyState title="Nothing moving today" body="New requests will appear in your inbox." />
-    </>
-  );
+export const metadata = { title: "Today · ShootStack" };
+
+export default async function Today() {
+  const user = await requireRole("HOUSE_ADMIN");
+  return <Suspense fallback={null}><TodayBoard board={await todayBoard(requireHouseId(user))} /></Suspense>;
 }

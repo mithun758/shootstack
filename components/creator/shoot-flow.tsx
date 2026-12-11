@@ -1,10 +1,12 @@
 "use client";
+import { useSpring } from "@/components/motion/use-spring";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { ArrowLeft, Check, Minus, Plus } from "lucide-react";
+import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { BookingStepper } from "@/components/ui/booking";
 import { DateRangePicker, type Range } from "@/components/ui/date-range";
@@ -21,6 +23,9 @@ import { cn } from "@/lib/utils";
 import { requestBookingAction, updateKitAction } from "@/app/(creator)/shoots/[id]/actions";
 import { FundingPanel, type FundingDTO } from "./funding-panel";
 import { RentalPanel, type RentalDTO } from "./rental-panel";
+import { BookingTracker } from "./booking-tracker";
+import { BookingLocked } from "@/components/moments/booking-locked";
+import { BriefScan, useKitReveal } from "@/components/moments/kit-reveal";
 
 export interface FlowLine { id: string; itemId: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; lineStatus: string }
 export interface FlowBooking {
@@ -28,6 +33,7 @@ export interface FlowBooking {
   pickupAt: string | null; returnAt: string | null; fundingMode: string | null; quotePaise: number | null; rejectionReason: string | null; lines: FlowLine[];
   funding?: FundingDTO;
   rental?: RentalDTO;
+  tracker?: { events: { step: number; at: string }[]; rentalPaise: number; deposit: { heldPaise: number; status: string } | { expectedPaise: number } };
 }
 export interface FlowAddable { id: string; name: string; category: string; dayRatePaise: number; depositPaise: number }
 
@@ -52,7 +58,7 @@ export function ShootFlow({ brief, booking, addable, unavailableDays, canBook }:
       </div>
 
       {!booking ? <WaitingForKit brief={brief} />
-        : booking.status === "DRAFT" ? <Builder booking={booking} addable={addable} unavailableDays={unavailableDays} canBook={canBook} />
+        : booking.status === "DRAFT" ? <Builder booking={booking} brief={brief} typeLabel={typeLabel} addable={addable} unavailableDays={unavailableDays} canBook={canBook} />
         : <RequestStatus booking={booking} />}
     </div>
   );
@@ -105,7 +111,8 @@ function Summary({ lines, days, quotePaise, className }: { lines: { id: string; 
 
 // ───────────────────────── Kit and dates ─────────────────────────
 
-function Builder({ booking, addable, unavailableDays, canBook }: { booking: FlowBooking; addable: FlowAddable[]; unavailableDays: string[]; canBook: boolean }) {
+function Builder({ booking, brief, typeLabel, addable, unavailableDays, canBook }: { booking: FlowBooking; brief: { notes: string | null }; typeLabel: string; addable: FlowAddable[]; unavailableDays: string[]; canBook: boolean }) {
+  const calmSpring = useSpring();
   const router = useRouter();
   const all = React.useMemo(() => [...booking.lines.map((l) => ({ id: l.itemId, name: l.name, category: l.category, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise })), ...addable], [booking.lines, addable]);
   const original = booking.lines.map((l) => l.itemId);
@@ -118,6 +125,9 @@ function Builder({ booking, addable, unavailableDays, canBook }: { booking: Flow
   const [showAdd, setShowAdd] = React.useState(false);
 
   const chosen = all.filter((i) => selected.includes(i.id));
+  // Kit Reveal: the first time this kit is opened, the brief is scanned, the cards are dealt and the total rolls up from ₹0.
+  const reveal = useKitReveal(booking.id, chosen.length);
+  const shown = reveal.phase === "scan" ? [] : chosen;
   const pickupKey = range.from ? format(range.from, "yyyy-MM-dd") : "", returnKey = range.to ? format(range.to, "yyyy-MM-dd") : "";
   const win = range.from && range.to ? bookingWindow(pickupKey, returnKey) : null;
   const days = win?.ok ? win.days : null;
@@ -157,12 +167,13 @@ function Builder({ booking, addable, unavailableDays, canBook }: { booking: Flow
             <section aria-labelledby="kit-h" className="space-y-4">
               <div><h2 id="kit-h" className="font-heading text-xl font-semibold">Review your kit</h2>
                 <p className="mt-1 text-ink-2">Picked up from {booking.houseName}, {booking.pickupLocation}. Remove anything you do not need, or add more.</p></div>
+              <BriefScan label={`${typeLabel} shoot brief`} notes={brief.notes} active={reveal.phase === "scan"} />
               <ul className="space-y-2">
-                {chosen.map((i) => (
-                  <li key={i.id} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3">
+                {chosen.map((i, n) => (
+                  <motion.li key={i.id} initial={false} animate={{ opacity: reveal.phase === "scan" ? 0 : 1, y: reveal.phase === "scan" ? 16 : 0 }} transition={{ ...calmSpring, delay: reveal.phase === "deal" ? reveal.delay(n) : 0 }} className="flex items-center gap-3 rounded-card border border-line bg-surface p-3">
                     <div className="min-w-0 flex-1"><p className="truncate font-medium">{i.name}</p><p className="text-xs text-ink-2 tnum">{catLabel(i.category)} · {formatInr(i.dayRatePaise)} / day · Deposit {formatInr(i.depositPaise)}</p></div>
                     <Button variant="ghost" aria-label={`Remove ${i.name}`} disabled={chosen.length === 1} onClick={() => setSelected((s) => s.filter((x) => x !== i.id))}><Minus size={16} strokeWidth={1.5} aria-hidden />Remove</Button>
-                  </li>
+                  </motion.li>
                 ))}
               </ul>
               {chosen.length === 1 && <p className="text-xs text-ink-2">A kit needs at least one item.</p>}
@@ -197,7 +208,7 @@ function Builder({ booking, addable, unavailableDays, canBook }: { booking: Flow
                 <legend className="mb-2 text-xs font-medium text-ink-2">How is this funded?</legend>
                 <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
                   {([["AGENCY", "Send to my agency", "We make a payment link for your agency to fund the rental."], ["CREATOR", "Pay myself", "You pay the rental and the deposit."]] as const).map(([v, title, body]) => (
-                    <label key={v} className={cn("flex cursor-pointer gap-3 rounded-card border p-4 transition-colors focus-within:border-iris", funding === v ? "border-iris bg-iris-soft" : "border-line-strong bg-surface hover:border-ink-3")}>
+                    <label key={v} className={cn("flex cursor-pointer gap-3 rounded-card border p-4 transition-colors ring-within focus-within:border-iris", funding === v ? "border-iris bg-iris-soft" : "border-line-strong bg-surface hover:border-ink-3")}>
                       <input type="radio" name="funding" value={v} checked={funding === v} onChange={() => setFunding(v)} className="sr-only" />
                       <span aria-hidden className={cn("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border", funding === v ? "border-iris bg-iris text-iris-on" : "border-line-strong")}>{funding === v && <Check size={12} strokeWidth={2.5} />}</span>
                       <span><span className="block font-medium">{title}</span><span className="block text-sm text-ink-2">{body}</span></span>
@@ -217,8 +228,8 @@ function Builder({ booking, addable, unavailableDays, canBook }: { booking: Flow
         </div>
 
         {/* Sticky on desktop; on mobile the same figures stay pinned to the bottom. */}
-        <div className="hidden lg:block"><Summary className="sticky top-20" days={days} lines={chosen} /></div>
-        <MobileTotal chosen={chosen} days={days} />
+        <div className="hidden lg:block"><Summary className="sticky top-20" days={days} lines={shown} /></div>
+        <MobileTotal chosen={shown} days={days} />
       </div>
     </>
   );
@@ -259,7 +270,8 @@ function RequestStatus({ booking }: { booking: FlowBooking }) {
   }[booking.status] ?? "Your booking is in progress.";
   return (
     <>
-      <BookingStepper steps={STEPS} current={3} />
+      {booking.status === "FUNDED" && booking.pickupAt && booking.returnAt && <BookingLocked bookingId={booking.id} code={booking.code} pickupAt={booking.pickupAt} returnAt={booking.returnAt} />}
+      {booking.tracker && <BookingTracker status={booking.status} houseName={booking.houseName} returnAt={booking.returnAt} {...booking.tracker} />}
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="space-y-4" aria-live="polite">
           <div className="rounded-card border border-line bg-surface p-5">

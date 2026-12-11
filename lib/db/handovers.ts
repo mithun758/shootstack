@@ -28,7 +28,7 @@ export async function scanHome(user: SessionUser, now = new Date()): Promise<{ p
   if (!staffOnly(user)) return { pickups: [], out: [] };
   const dayStart = istDayStart(IST.dateKey(now));
   const bookings = await db.booking.findMany({
-    where: { houseId: user.houseId!, OR: [{ status: "FUNDED", pickupAt: { gte: dayStart, lt: addDays(dayStart, 1) } }, { status: "PICKED_UP" }] },
+    relationLoadStrategy: "join", where: { houseId: user.houseId!, OR: [{ status: "FUNDED", pickupAt: { gte: dayStart, lt: addDays(dayStart, 1) } }, { status: "PICKED_UP" }] },
     orderBy: { returnAt: "asc" },
     include: { creator: { select: { name: true } }, items: { where: { lineStatus: "APPROVED" }, include: { item: { select: { name: true } }, handovers: { select: { type: true } } }, orderBy: { item: { name: "asc" } } } },
   });

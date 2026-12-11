@@ -20,7 +20,7 @@ function toRow(b: Awaited<ReturnType<typeof loadBookings>>[number], counterparty
 
 const loadBookings = (where: { houseId?: string; creatorId?: string }) =>
   db.booking.findMany({
-    where: { ...where, status: { in: [...POST_APPROVAL] } }, orderBy: { createdAt: "desc" },
+    relationLoadStrategy: "join", where: { ...where, status: { in: [...POST_APPROVAL] } }, orderBy: { createdAt: "desc" },
     include: { creator: { select: { name: true } }, house: { select: { name: true } }, items: { select: { lineStatus: true, depositPaise: true } }, deposit: true, payments: { select: { kind: true, status: true, amountPaise: true } } },
   });
 

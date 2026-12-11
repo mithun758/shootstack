@@ -18,7 +18,7 @@ export interface CalReservation {
 
 const DAY_MS = 86_400_000;
 const DAY_W = 56; // px per day
-const ROW_H = 56;
+const ROW_H = 60;
 const HEAD_H = 72; // month line, weekday, date
 const LABEL_W = 208;
 const STATUS_LABEL: Record<string, string> = { APPROVED: "Approved", FUNDED: "Funded", PICKED_UP: "Out on shoot", RETURNED_PENDING_INSPECTION: "Awaiting inspection", INSPECTED: "Inspected", SETTLED: "Settled" };
@@ -194,7 +194,7 @@ function Booking({ r, item, from, gridW, others, bufferHours, onOpen }: {
         else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (offset !== 0) finish(); else onOpen(r); }
       }}
       className="absolute top-2 flex touch-none select-none rounded-[8px] outline-offset-2"
-      style={{ left, height: ROW_H - 16, width: bookedW + bufW, transform: `translateX(${offset * DAY_W}px)`, zIndex: shifted ? 5 : 1, transition: drag.current ? "none" : "transform 140ms var(--ease-standard)" }}
+      style={{ left, height: 44, width: bookedW + bufW, transform: `translateX(${offset * DAY_W}px)`, zIndex: shifted ? 5 : 1, transition: drag.current ? "none" : "transform 120ms var(--ease-standard)" }}
     >
       <span className={cn("flex min-w-0 items-center overflow-hidden rounded-l-[8px] px-2 text-xs font-semibold text-iris-on", conflict ? "bg-coral" : "bg-iris", bufW === 0 && "rounded-r-[8px]")} style={{ width: bookedW }}>
         <span className="truncate">{conflict ? "Not free" : label}</span>

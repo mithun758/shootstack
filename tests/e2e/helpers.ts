@@ -80,6 +80,8 @@ export async function cleanup() {
   for (const id of bids) await removePrefix("condition-photos", `houses/${houseId}/bookings/${id}`);
   await db.$executeRaw`DELETE FROM "ItemReservation" WHERE "bookingId" = ANY(${bids}::uuid[])`;
   await db.damageConcern.deleteMany({ where: { bookingId: { in: bids } } });
+  // Notifications about test bookings, including the ones the real house admin and ops were sent.
+  await db.$executeRaw`DELETE FROM "Notification" WHERE payload->>'bookingId' = ANY(${bids}::text[])`;
   await db.notification.deleteMany({ where: { userId: { in: ids } } });
   await db.handover.deleteMany({ where: { bookingItem: { bookingId: { in: bids } } } });
   await db.deposit.deleteMany({ where: { bookingId: { in: bids } } });

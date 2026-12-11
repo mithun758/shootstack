@@ -9,6 +9,7 @@ import { signBody, verifySignature } from "@/lib/services/payments/signature";
 import { normaliseEvent } from "@/lib/services/payments/webhook-events";
 import { amountMatches, creatorOutstanding, fundingProgress, isChargeable, requiredPayments, type FundingMode, type RequiredPayment } from "@/lib/domain/payments";
 import { lineRentalPaise, rentalDays } from "@/lib/domain/pricing";
+import { notifyAll } from "@/lib/services/notifications";
 import type { SessionUser } from "@/lib/auth/session";
 
 const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
@@ -210,6 +211,14 @@ export async function handleWebhook(rawBody: string, signature: string | null, e
     await tx.payment.updateMany({ where: { groupRef: event.groupRef, status: "CREATED" }, data: { status: "PAID", paidAt: new Date(), providerPaymentId: event.providerPaymentId } });
     await tx.auditLog.create({ data: { actorId: null, action: "payment.paid", entity: "Booking", entityId: bookingId, after: { kinds: waiting.map((w) => w.kind), amountPaise: expected, provider: waiting[0].provider } } });
     await settleFunding(tx, bookingId);
+    // Tell the creator, and the house, that money arrived. A booking becoming FUNDED sends its own message as well.
+    const info = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { code: true, briefId: true, creatorId: true, houseId: true } });
+    const admins = await tx.user.findMany({ where: { role: "HOUSE_ADMIN", houseId: info.houseId, status: "ACTIVE" }, select: { id: true } });
+    const paidFor = waiting.map((w) => ({ kind: w.kind, amountPaise: w.amountPaise, payer: w.payer }));
+    await notifyAll(tx, paidFor.flatMap((p) => [
+      { userId: info.creatorId, type: "PAYMENT_RECEIVED" as const, payload: { bookingId, code: info.code, kind: p.kind, amountPaise: p.amountPaise, payer: p.payer ?? "CREATOR", href: info.briefId ? `/shoots/${info.briefId}` : "/shoots" } },
+      ...admins.map((a) => ({ userId: a.id, type: "PAYMENT_RECEIVED" as const, payload: { bookingId, code: info.code, kind: p.kind, amountPaise: p.amountPaise, payer: p.payer ?? "CREATOR", href: "/deposits" } })),
+    ]));
     return out(200, "paid");
   }, { timeout: 20_000, maxWait: 10_000 });
 }

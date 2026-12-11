@@ -110,8 +110,8 @@ async function main() {
   for (const u of users) {
     const user = await db.user.upsert({
       where: { phone: u.phone },
-      update: { role: u.role, houseId: u.houseIdx !== undefined ? houseRows[u.houseIdx].id : null },
-      create: { phone: u.phone, role: u.role, houseId: u.houseIdx !== undefined ? houseRows[u.houseIdx].id : null },
+      update: { role: u.role, houseId: u.houseIdx !== undefined ? houseRows[u.houseIdx].id : null, whatsappOptIn: true },
+      create: { phone: u.phone, role: u.role, whatsappOptIn: true, houseId: u.houseIdx !== undefined ? houseRows[u.houseIdx].id : null },
     });
     if (u.creator) {
       await db.creatorProfile.upsert({
