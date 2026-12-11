@@ -139,11 +139,11 @@ test("deposit screens: nothing yet, then a held deposit, for the right people on
   for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await shot(page, `wallet-empty-${n}`); await noOverflow(page, `wallet empty ${n}`); }
   expect(await seriousAxe(page)).toEqual([]);
   // a creator cannot open the house ledger, nor a house the wallet
-  await page.goto("/deposits"); await expect(page).toHaveURL(/\/shoots$/);
+  expect((await page.goto("/deposits"))?.status()).toBe(404);
   await ctx.close();
   const h = await browser.newContext(); const hp = await h.newPage();
   await signInAs(hp, "HOUSE_ADMIN");
-  await hp.goto("/wallet"); await expect(hp).toHaveURL(/\/today$/);
+  expect((await hp.goto("/wallet"))?.status()).toBe(404);
   await hp.goto("/deposits");
   await expect(hp.getByRole("heading", { name: "Deposits", level: 1 })).toBeVisible();
   await h.close();

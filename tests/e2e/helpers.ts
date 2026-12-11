@@ -137,7 +137,9 @@ export async function noOverflow(page: Page, label: string) {
 }
 
 export async function seriousAxe(page: Page) {
-  await page.waitForTimeout(450); // let any fade or slide finish: a half-transparent button is not what a person sees
+  await page.waitForTimeout(450);
+  // let every entrance finish (a looping trace is not one): half-faded text is not what a person sees
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity || a.playState !== "running"), null, { timeout: 8000 }).catch(() => {});
   const r = await new AxeBuilder({ page }).analyze();
   const bad = r.violations.filter((v) => ["serious", "critical"].includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} [${(n.any[0]?.data && JSON.stringify(n.any[0].data).slice(0, 160)) ?? n.failureSummary?.slice(0, 120)}]`).join(" | ")}`);
   if (bad.length) console.log("AXE", page.url(), bad.join("\n"));

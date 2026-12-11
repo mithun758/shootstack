@@ -1,3 +1,4 @@
+import { signInAs } from "./helpers";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
@@ -9,9 +10,8 @@ const RUN = Date.now().toString(36).toUpperCase();
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 async function signInHouse(page: Page, n = 0) {
-  await page.goto("/login");
-  await page.locator('section[aria-labelledby="r-HOUSE_ADMIN"] button').nth(n).click();
-  await page.waitForURL((u) => u.pathname === "/today");
+  await signInAs(page, "HOUSE_ADMIN", { nth: n });
+  await page.waitForURL((u) => u.pathname === "/inbox"); // /orders redirects to the inbox until the orders screen replaces it
 }
 // Overlays are fixed to the viewport, so they are captured at viewport size; pages are captured in full.
 const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: !/drawer|qr-|detail|conflict/.test(name) });
@@ -192,13 +192,12 @@ test.describe("catalogue", () => {
     const r1 = await page.request.post("/api/uploads/item-photo", { multipart: { itemId: item.id, file: { name: "a.png", mimeType: "image/png", buffer: PNG } } });
     expect(r1.status()).toBe(404);
     // a creator is refused outright
-    await page.goto("/login");
-    await page.locator('section[aria-labelledby="r-CREATOR"] button').first().click();
+    await page.context().clearCookies();
+    await signInAs(page, "CREATOR", { nth: 0 });
     await page.waitForURL((u) => u.pathname === "/shoots");
     const r2 = await page.request.post("/api/uploads/item-photo", { multipart: { itemId: item.id, file: { name: "a.png", mimeType: "image/png", buffer: PNG } } });
     expect(r2.status()).toBe(403);
-    await page.goto("/catalogue");
-    await expect(page).toHaveURL(/\/shoots$/);
+    expect((await page.goto("/catalogue"))?.status()).toBe(404); // a renter does not get the catalogue, and is not bounced either
   });
 
   test("QR label preview and print", async ({ page }) => {

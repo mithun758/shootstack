@@ -35,7 +35,7 @@ export default function Landing() {
   return (
     <>
       <Nav home="/" links={[{ href: "#how", label: "How it works" }, { href: "#passport", label: "Passport" }, { href: "#kits", label: "Kits" }, { href: "#specs", label: "Specs" }]}
-        cta={<PillLink variant="primary" href="/new-shoot">Start a shoot</PillLink>} />
+        cta={<PillLink variant="primary" href="/brief">Start a shoot</PillLink>} />
       <main>
         <Hero subject={<CameraSubject />} specs={[
           { label: "Items listed", value: String(fig.itemsListed) },

@@ -13,7 +13,7 @@ export function Close() {
             <p className="mono mt-6 text-fg-muted" data-reveal="up">Pilot 01 · Bengaluru · Gear for paid shoots</p>
           </div>
           <div className="flex flex-wrap gap-3" data-reveal="up">
-            <PillLink variant="primary" size="lg" href="/new-shoot">Start a shoot</PillLink>
+            <PillLink variant="primary" size="lg" href="/brief">Start a shoot</PillLink>
             <PillLink variant="secondary" size="lg" href="#how">See how it works</PillLink>
           </div>
         </div>

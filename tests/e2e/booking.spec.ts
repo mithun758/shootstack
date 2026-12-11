@@ -66,10 +66,11 @@ test("acceptance 1: sign up as PENDING, cannot book, ops activates, creator can 
   const pub = await page.request.get(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/id-documents/${profile.idDocumentPath}`);
   expect(pub.status()).not.toBe(200); // private bucket
 
-  // cannot book: the button is inert and the page is closed to them
-  await expect(page.getByText("Start a shoot · after verification")).toHaveAttribute("aria-disabled", "true");
+  // cannot order yet: they can build a kit and see prices, but checkout is held until the ID is checked (see renter-extras.spec.ts)
+  await expect(page.getByText("You can still build a kit and see the price.")).toBeVisible();
   await page.goto("/new-shoot");
-  await expect(page).toHaveURL(/\/shoots$/);
+  await expect(page).toHaveURL(/\/brief$/);
+  await page.goto("/shoots");
   await shot(page, "creator-pending-1440");
   await db.creatorProfile.update({ where: { userId: profile.userId }, data: { name } }); // so cleanup finds it
 
@@ -82,15 +83,14 @@ test("acceptance 1: sign up as PENDING, cannot book, ops activates, creator can 
   await p2.getByLabel("Mobile number").fill(phone);
   await p2.getByLabel("Instagram or YouTube handle").fill("@twin");
   await p2.locator('input[type="file"]').setInputFiles({ name: "id.png", mimeType: "image/png", buffer: PNG });
-  await p2.getByRole("button", { name: "Create account" }).click();
+  await p2.getByRole("button", { name: "Send code" }).click(); // the number is refused before any code is sent
   await expect(p2.getByText("That number already has an account. Sign in instead")).toBeVisible();
   await other.close();
 
   // ops sees the ID and activates
   const opsCtx = await browser.newContext();
   const ops = await opsCtx.newPage();
-  await ops.goto("http://localhost:3100/login");
-  await ops.locator('section[aria-labelledby="r-OPS"] button').first().click();
+  await signInAs(ops, "OPS");
   await ops.waitForURL(/\/kyc-queue$/);
   const row = ops.getByRole("listitem").filter({ hasText: name });
   await expect(row).toBeVisible();
@@ -416,7 +416,7 @@ test("creators only see their own shoot, and another creator gets a not found", 
   await signInAs(page, "CREATOR", { name: other.name });
   const res = await page.goto(`/shoots/${b.briefId}`);
   expect(res?.status()).toBe(404);
-  await page.goto("/inbox"); await expect(page).toHaveURL(/\/shoots$/);
-  await page.goto("/kyc-queue"); await expect(page).toHaveURL(/\/shoots$/);
+  expect((await page.goto("/inbox"))?.status()).toBe(404); // the wrong role gets a 404, not a bounce to its own home
+  expect((await page.goto("/kyc-queue"))?.status()).toBe(404);
   await ctx.close();
 });

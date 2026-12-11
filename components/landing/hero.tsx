@@ -40,7 +40,7 @@ export function Hero({ specs, subject }: { specs: { label: string; value: string
           Drop the brief a brand sent you. We read it, build the kit, and hold the deposit until the gear is checked back in.
         </p>
         <div className="mt-5 flex flex-wrap gap-3" data-load="up" style={{ ["--d" as string]: "0.45s" }}>
-          <PillLink variant="primary" href="/new-shoot">Start a shoot</PillLink>
+          <PillLink variant="primary" href="/brief">Start a shoot</PillLink>
           <PillLink variant="secondary" href="#how">See how it works</PillLink>
         </div>
         <dl className="mt-6 max-w-[420px] border-t border-line pt-2" data-load="up" style={{ ["--d" as string]: "0.55s" }}>

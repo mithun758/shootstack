@@ -191,7 +191,7 @@ test("acceptance 6: a damaged return, a concern with a ₹2,000 deduction, the c
   await h.goto("/concerns");
   await expect(h.getByRole("heading", { name: "Returns", level: 1 })).toBeVisible();
   const row = h.getByRole("button", { name: new RegExp(ana.name) });
-  await expect(row.getByText("Damaged", { exact: true })).toBeVisible();
+  await expect(row.getByText("Damage", { exact: true })).toBeVisible(); // a mono word with a dot, never red
   for (const [n, w2, h2] of sizes) { await h.setViewportSize({ width: w2, height: h2 }); await shot(h, `returns-${n}`); await noOverflow(h, `returns ${n}`); }
   await h.setViewportSize({ width: 1440, height: 900 });
   expect(await seriousAxe(h)).toEqual([]);
@@ -261,7 +261,7 @@ test("acceptance 6: a damaged return, a concern with a ₹2,000 deduction, the c
   // the creator sees the outcome, on the shoot and in their deposits
   await c.reload();
   await expect(c.getByRole("heading", { name: "All settled" })).toBeVisible();
-  await expect(c.getByText(`${inr(1_050_000)} of your ${inr(1_250_000)} deposit has been returned. ${inr(200_000)} was kept for the agreed concern.`)).toBeVisible();
+  await expect(c.getByText(`${inr(1_050_000)} of your ${inr(1_250_000)} deposit has been returned. ${inr(200_000)} was deducted for the concern below.`)).toBeVisible();
   await shot(c, "settled-1440");
   await c.goto("/wallet");
   await expect(c.getByText("Partly deducted")).toBeVisible();
@@ -309,7 +309,7 @@ test("acceptance 7: a clean return is checked and the whole deposit is released"
   await c.goto(`/shoots/${b.briefId}`);
   await expect(c.getByText(`Your full deposit of ${inr(1_250_000)} has been returned.`)).toBeVisible();
   await c.goto("/wallet");
-  await expect(c.getByText("Released")).toBeVisible();
+  await expect(c.getByText("Released", { exact: true }).first()).toBeVisible();
   await shot(c, "wallet-released-1440");
   await cCtx.close();
 });
@@ -352,7 +352,7 @@ test("who may do what: staff, admins and creators stay in their lanes, on pages 
   // creator
   const c = await browser.newContext(); const cp = await c.newPage();
   await signInAs(cp, "CREATOR", { name: ana.name });
-  for (const path of ["/scan", "/concerns", "/passports"]) { await cp.goto(path); await expect(cp).toHaveURL(/\/shoots$/); }
+  for (const path of ["/scan", "/concerns", "/passports"]) expect((await cp.goto(path))?.status(), path).toBe(404);
   expect((await upload(cp, "PICKUP", { itemId: item.id, shot: "front" })).status()).toBe(403);
   expect((await upload(cp, "EVIDENCE")).status()).toBe(403);
   expect((await upload(cp, "RESPONSE")).status()).toBe(409); // theirs, but there is no concern to answer
@@ -361,7 +361,7 @@ test("who may do what: staff, admins and creators stay in their lanes, on pages 
   // house admin: not warehouse work, and no scan screen
   const a = await browser.newContext(); const ap = await a.newPage();
   await signInAs(ap, "HOUSE_ADMIN");
-  await ap.goto("/scan"); await expect(ap).toHaveURL(/\/today$/);
+  expect((await ap.goto("/scan"))?.status()).toBe(404);
   expect((await upload(ap, "PICKUP", { itemId: item.id, shot: "front" })).status()).toBe(403);
   expect((await upload(ap, "EVIDENCE")).status()).toBe(409); // no returned booking yet
   await a.close();
@@ -376,7 +376,7 @@ test("who may do what: staff, admins and creators stay in their lanes, on pages 
 
   const s = await browser.newContext(); const sp = await s.newPage();
   await signInAs(sp, "WAREHOUSE");
-  await sp.goto("/concerns"); await expect(sp).toHaveURL(/\/scan$/);
+  expect((await sp.goto("/concerns"))?.status()).toBe(404);
   expect((await upload(sp, "PICKUP", { itemId: item.id, shot: "front" })).status()).toBe(200);
   expect((await upload(sp, "PICKUP", { itemId: item.id, shot: "screen" })).status()).toBe(400); // a lens has no screen, so that is not one of its four photos
   expect((await upload(sp, "RETURN", { itemId: item.id, shot: "front" })).status()).toBe(409); // not out yet
