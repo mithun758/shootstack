@@ -1,0 +1,9 @@
+screenshots
+test-results
+playwright-report
+.next
+.next-perf
+.next-build
+tests
+scripts/_*
+*.pdf
