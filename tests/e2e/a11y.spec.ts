@@ -131,7 +131,7 @@ test("reduced motion: nothing that moves lasts longer than a 120 ms fade, and no
     seen.push(...found);
   };
 
-  await page.goto("/design");
+  await page.goto("/design/legacy");
   await sample(300);
   await page.getByRole("button", { name: "Replay all" }).first().click(); await sample(1800);
   await page.getByRole("button", { name: "Match" }).first().click(); await sample(600);

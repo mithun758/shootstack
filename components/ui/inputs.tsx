@@ -1,11 +1,11 @@
 "use client";
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { UploadCloud } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { spring } from "@/components/motion/presets";
 
-const field = "min-h-11 w-full rounded-control border bg-sunken px-3 text-sm text-ink placeholder:text-ink-3 transition-colors border-line-strong hover:border-ink-3 focus-visible:border-iris disabled:cursor-not-allowed disabled:opacity-45";
+/** Underline fields: a mono label above, a 1px control boundary below, an accent rule when focused. */
+const field = "min-h-11 w-full rounded-none border-0 border-b bg-transparent px-0 text-[16px] text-ink placeholder:text-ink-3 transition-colors duration-[var(--t-fast)] border-line-strong hover:border-ink focus-visible:border-accent disabled:cursor-not-allowed disabled:text-ink-3 focus-visible:outline-none focus-visible:shadow-[0_1px_0_0_var(--fg-accent)]";
+const labelCls = "mono text-fg-muted";
+const noteCls = (error?: boolean) => cn("mono normal-case tracking-[0.04em]", error ? "text-accent" : "text-fg-muted");
 
 export const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input"> & { label: string; error?: string; hint?: string }>(
   function Input({ label, error, hint, id, className, ...rest }, ref) {
@@ -13,69 +13,63 @@ export const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"in
     const fid = id ?? auto;
     const note = error ?? hint;
     return (
-      <div className="space-y-1.5">
-        <label htmlFor={fid} className="text-xs font-medium text-ink-2">{label}</label>
+      <div className="space-y-1">
+        <label htmlFor={fid} className={labelCls}>{label}</label>
         <input ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={note ? `${fid}-note` : undefined}
-          className={cn(field, error && "border-coral", className)} {...rest} />
-        {note && <p id={`${fid}-note`} className={cn("text-xs", error ? "text-coral" : "text-ink-2")}>{note}</p>}
+          className={cn(field, error && "border-accent", className)} {...rest} />
+        {note && <p id={`${fid}-note`} className={noteCls(!!error)}>{error ? `ERROR · ${error}` : note}</p>}
       </div>
     );
   },
 );
 
-/** Six boxes, one hidden input underneath for paste and autofill. */
+/** Six ruled cells, one hidden input underneath for paste and autofill. */
 export function OtpField({ length = 6, value, onChange, error, disabled }: { length?: number; value: string; onChange: (v: string) => void; error?: string; disabled?: boolean }) {
   const ref = React.useRef<HTMLInputElement>(null);
   const [focused, setFocused] = React.useState(false);
   return (
-    <div className="space-y-1.5">
-      <span className="text-xs font-medium text-ink-2" id="otp-label">One-time code</span>
+    <div className="space-y-1">
+      <span className={labelCls} id="otp-label">One-time code</span>
       <div className="relative" onClick={() => ref.current?.focus()}>
         <input ref={ref} aria-labelledby="otp-label" inputMode="numeric" autoComplete="one-time-code" maxLength={length} disabled={disabled}
           value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, length))}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0" />
-        <div className="flex gap-2" aria-hidden>
+        <div className="flex gap-3" aria-hidden>
           {Array.from({ length }, (_, i) => {
             const active = focused && i === Math.min(value.length, length - 1);
             return (
-              <motion.div key={i} animate={{ scale: active ? 1.04 : 1 }} transition={spring}
-                className={cn("flex h-12 min-w-11 flex-1 items-center justify-center rounded-control border bg-sunken font-mono text-lg tnum",
-                  error ? "border-coral" : active ? "border-iris" : "border-line-strong", disabled && "opacity-45")}>
+              <div key={i} className={cn("flex h-12 min-w-11 flex-1 items-center justify-center border-b font-mono text-xl tnum transition-colors duration-[var(--t-fast)]",
+                error ? "border-accent" : active ? "border-accent" : "border-line-strong", disabled && "text-ink-3")}>
                 {value[i] ?? ""}
-              </motion.div>
+              </div>
             );
           })}
         </div>
       </div>
-      {error && <p className="text-xs text-coral">{error}</p>}
+      {error && <p className={noteCls(true)}>ERROR · {error}</p>}
     </div>
   );
 }
 
+/** A frame made of hairlines. Its corner brackets draw in on hover, focus and drag. */
 export function DropZone({ label, accept, onFiles, error, state = "idle", hint }: {
   label: string; accept?: string; onFiles: (f: File[]) => void; error?: string; hint?: string; state?: "idle" | "loading";
 }) {
   const [over, setOver] = React.useState(false);
-  const calm = useReducedMotion();
   const input = React.useRef<HTMLInputElement>(null);
   return (
-    <div className="space-y-1.5">
-      <button type="button" onClick={() => input.current?.click()} disabled={state === "loading"}
+    <div className="space-y-1">
+      <button type="button" onClick={() => input.current?.click()} disabled={state === "loading"} data-over={over}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]); }}
-        className={cn("relative flex min-h-32 w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-card border border-dashed bg-sunken px-4 py-6 text-center transition-all",
-          over ? "border-iris shadow-[0_0_0_4px_var(--primary-soft)]" : "border-line-strong hover:border-ink-3", error && "border-coral")}>
-        <UploadCloud size={24} strokeWidth={1.5} className={over ? "text-iris-text" : "text-ink-2"} aria-hidden />
-        <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs text-ink-2">{hint ?? "Drop a file here or choose one"}</span>
-        {state === "loading" && !calm && (
-          <motion.span aria-hidden className="absolute inset-x-0 top-0 h-px bg-iris" initial={{ y: 0 }} animate={{ y: 120 }}
-            transition={{ duration: 1.2, repeat: Infinity, ease: "linear" }} />
-        )}
+        className="dropframe relative flex min-h-40 w-full flex-col items-start justify-end gap-1 px-6 py-6 text-left">
+        <span aria-hidden className="bracket tl" /><span aria-hidden className="bracket tr" /><span aria-hidden className="bracket bl" /><span aria-hidden className="bracket br" />
+        <span className="display text-2xl">{label}</span>
+        <span className="mono text-fg-muted">{state === "loading" ? "Reading…" : hint ?? "Drop a file here or choose one"}</span>
       </button>
       <input ref={input} type="file" hidden accept={accept} onChange={(e) => e.target.files && onFiles([...e.target.files])} />
-      {error && <p className="text-xs text-coral">{error}</p>}
+      {error && <p className={noteCls(true)}>ERROR · {error}</p>}
     </div>
   );
 }
@@ -85,10 +79,10 @@ export const Select = React.forwardRef<HTMLSelectElement, React.ComponentProps<"
     const auto = React.useId();
     const fid = id ?? auto;
     return (
-      <div className="space-y-1.5">
-        <label htmlFor={fid} className="text-xs font-medium text-ink-2">{label}</label>
-        <select ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={error ? `${fid}-note` : undefined} className={cn(field, "appearance-auto pr-8", error && "border-coral", className)} {...rest}>{children}</select>
-        {error && <p id={`${fid}-note`} className="text-xs text-coral">{error}</p>}
+      <div className="space-y-1">
+        <label htmlFor={fid} className={labelCls}>{label}</label>
+        <select ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={error ? `${fid}-note` : undefined} className={cn(field, "appearance-auto pr-8", error && "border-accent", className)} {...rest}>{children}</select>
+        {error && <p id={`${fid}-note`} className={noteCls(true)}>ERROR · {error}</p>}
       </div>
     );
   },
@@ -100,10 +94,10 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentPro
     const fid = id ?? auto;
     const note = error ?? hint;
     return (
-      <div className="space-y-1.5">
-        <label htmlFor={fid} className="text-xs font-medium text-ink-2">{label}</label>
-        <textarea ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={note ? `${fid}-note` : undefined} className={cn(field, "min-h-24 py-2.5", error && "border-coral", className)} {...rest} />
-        {note && <p id={`${fid}-note`} className={cn("text-xs", error ? "text-coral" : "text-ink-2")}>{note}</p>}
+      <div className="space-y-1">
+        <label htmlFor={fid} className={labelCls}>{label}</label>
+        <textarea ref={ref} id={fid} aria-invalid={!!error || undefined} aria-describedby={note ? `${fid}-note` : undefined} className={cn(field, "min-h-24 py-2.5", error && "border-accent", className)} {...rest} />
+        {note && <p id={`${fid}-note`} className={noteCls(!!error)}>{error ? `ERROR · ${error}` : note}</p>}
       </div>
     );
   },
@@ -115,15 +109,15 @@ export function FileField({ label, name, accept, error, hint }: { label: string;
   const [fileName, setFileName] = React.useState<string>();
   const note = error ?? hint;
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="text-xs font-medium text-ink-2">{label}</label>
-      <label htmlFor={id} className={cn("flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control border border-dashed bg-sunken px-3 text-sm transition-colors hover:border-ink-3 ring-within focus-within:border-iris", error ? "border-coral" : "border-line-strong")}>
+    <div className="space-y-1">
+      <label htmlFor={id} className={labelCls}>{label}</label>
+      <label htmlFor={id} className={cn("ring-within flex min-h-11 w-full cursor-pointer items-center gap-3 border-b px-0 text-[16px] transition-colors duration-[var(--t-fast)] hover:border-ink", error ? "border-accent" : "border-line-strong")}>
         <input id={id} name={name} type="file" accept={accept} className="sr-only" aria-describedby={note ? `${id}-note` : undefined} aria-invalid={!!error || undefined}
           onChange={(e) => setFileName(e.target.files?.[0]?.name)} />
-        <UploadCloud size={18} strokeWidth={1.5} aria-hidden className="shrink-0 text-ink-2" />
-        <span className={cn("min-w-0 truncate", fileName ? "text-ink" : "text-ink-2")}>{fileName ?? "Choose a file"}</span>
+        <span className="mono shrink-0 border border-ink px-3 py-1">Choose</span>
+        <span className={cn("min-w-0 truncate", fileName ? "text-ink" : "text-ink-3")}>{fileName ?? "No file chosen"}</span>
       </label>
-      {note && <p id={`${id}-note`} className={cn("text-xs", error ? "text-coral" : "text-ink-2")}>{note}</p>}
+      {note && <p id={`${id}-note`} className={noteCls(!!error)}>{error ? `ERROR · ${error}` : note}</p>}
     </div>
   );
 }

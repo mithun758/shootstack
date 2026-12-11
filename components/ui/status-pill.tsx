@@ -1,64 +1,50 @@
-"use client";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertTriangle, Archive, CheckCircle2, Clock, Hammer, PackageCheck, Truck, XCircle, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { duration } from "@/components/motion/presets";
+import { Dot } from "./mono";
 
-export type Tone = "mint" | "amber" | "coral" | "sky" | "slate";
-
-export const STATUS: Record<string, { tone: Tone; label: string; icon: LucideIcon }> = {
-  RELEASED: { tone: "mint", label: "Released", icon: CheckCircle2 },
-  OK: { tone: "mint", label: "OK", icon: CheckCircle2 },
-  AVAILABLE: { tone: "mint", label: "Available", icon: CheckCircle2 },
-  PAID: { tone: "mint", label: "Paid", icon: CheckCircle2 },
-  HELD: { tone: "amber", label: "Held", icon: Clock },
-  PENDING: { tone: "amber", label: "Pending", icon: Clock },
-  DUE_TODAY: { tone: "amber", label: "Due today", icon: Clock },
-  DAMAGED: { tone: "coral", label: "Damaged", icon: AlertTriangle },
-  OVERDUE: { tone: "coral", label: "Overdue", icon: AlertTriangle },
-  REJECTED: { tone: "coral", label: "Rejected", icon: XCircle },
-  OUT: { tone: "sky", label: "Out on shoot", icon: Truck },
-  UNDER_REPAIR: { tone: "slate", label: "Under repair", icon: Hammer },
-  RETIRED: { tone: "slate", label: "Retired", icon: Archive },
-  CONFLICT: { tone: "coral", label: "Not free", icon: AlertTriangle },
-  BUILDING: { tone: "amber", label: "Building kit", icon: Clock },
-  KIT_READY: { tone: "sky", label: "Kit ready", icon: PackageCheck },
-  REQUESTED: { tone: "amber", label: "Waiting for house", icon: Clock },
-  APPROVED: { tone: "mint", label: "Approved", icon: CheckCircle2 },
-  CANCELLED: { tone: "slate", label: "Cancelled", icon: XCircle },
-  UNDER_REVIEW: { tone: "amber", label: "Under review", icon: Clock },
-  VERIFIED: { tone: "mint", label: "Verified", icon: CheckCircle2 },
-  AWAITING_PAYMENT: { tone: "amber", label: "Awaiting payment", icon: Clock },
-  INSPECTING: { tone: "sky", label: "Being checked", icon: Clock },
-  SETTLED: { tone: "mint", label: "Settled", icon: CheckCircle2 },
-  READY: { tone: "mint", label: "Ready to release", icon: CheckCircle2 },
-  CONCERN_OPEN: { tone: "coral", label: "Concern open", icon: AlertTriangle },
-  RESPONDED: { tone: "sky", label: "Creator responded", icon: Clock },
-  REFUND_PENDING: { tone: "amber", label: "Refund pending", icon: Clock },
-  FUNDED: { tone: "mint", label: "Funded", icon: CheckCircle2 },
-  PARTIALLY_DEDUCTED: { tone: "coral", label: "Partly deducted", icon: AlertTriangle },
-  FULLY_DEDUCTED: { tone: "coral", label: "Fully deducted", icon: AlertTriangle },
+type Kind = "active" | "done" | "pending";
+/** Status is a mono word with a dot. Active is the accent, done is ink, pending is muted. Alerts add the word, never red. */
+export const STATUS: Record<string, { kind: Kind; label: string }> = {
+  RELEASED: { kind: "done", label: "Released" },
+  OK: { kind: "done", label: "OK" },
+  AVAILABLE: { kind: "done", label: "Free" },
+  PAID: { kind: "done", label: "Paid" },
+  HELD: { kind: "active", label: "Held" },
+  PENDING: { kind: "pending", label: "Pending" },
+  DUE_TODAY: { kind: "active", label: "Due today" },
+  DAMAGED: { kind: "active", label: "Damage" },
+  OVERDUE: { kind: "active", label: "Overdue" },
+  REJECTED: { kind: "pending", label: "Rejected" },
+  OUT: { kind: "active", label: "Out on shoot" },
+  UNDER_REPAIR: { kind: "pending", label: "Under repair" },
+  RETIRED: { kind: "pending", label: "Retired" },
+  CONFLICT: { kind: "active", label: "Clash" },
+  BUILDING: { kind: "pending", label: "Building kit" },
+  KIT_READY: { kind: "active", label: "Kit ready" },
+  REQUESTED: { kind: "pending", label: "Waiting for house" },
+  APPROVED: { kind: "active", label: "Approved" },
+  CANCELLED: { kind: "pending", label: "Cancelled" },
+  UNDER_REVIEW: { kind: "pending", label: "Under review" },
+  VERIFIED: { kind: "done", label: "Verified" },
+  AWAITING_PAYMENT: { kind: "pending", label: "Awaiting payment" },
+  INSPECTING: { kind: "active", label: "Being checked" },
+  SETTLED: { kind: "done", label: "Settled" },
+  READY: { kind: "active", label: "Ready to release" },
+  CONCERN_OPEN: { kind: "active", label: "Concern open" },
+  RESPONDED: { kind: "active", label: "Renter responded" },
+  REFUND_PENDING: { kind: "pending", label: "Refund pending" },
+  FUNDED: { kind: "done", label: "Funded" },
+  PARTIALLY_DEDUCTED: { kind: "active", label: "Partly deducted" },
+  FULLY_DEDUCTED: { kind: "active", label: "Fully deducted" },
 };
 
-/** Colour never stands alone: every pill has an icon and a label. */
-export function StatusPill({ status, className }: { status: keyof typeof STATUS | string; className?: string }) {
-  const calm = useReducedMotion();
-  const s = STATUS[status] ?? { tone: "slate" as Tone, label: status, icon: Clock };
-  const Icon = s.icon;
+export function StatusLabel({ status, className }: { status: keyof typeof STATUS | string; className?: string }) {
+  const s = STATUS[status] ?? { kind: "pending" as Kind, label: status.replaceAll("_", " ").toLowerCase() };
   return (
-    <span className={cn("relative inline-flex h-6 items-center", className)}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={status}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          transition={{ duration: calm ? duration.reduced : duration.quick }}
-          className="inline-flex items-center gap-1.5 rounded-chip px-2 py-1 text-xs font-medium"
-          style={{ color: `var(--${s.tone})`, background: `color-mix(in srgb, var(--${s.tone}) 14%, transparent)` }}
-        >
-          <Icon size={14} strokeWidth={1.5} aria-hidden />
-          {s.label}
-        </motion.span>
-      </AnimatePresence>
+    <span className={cn("mono inline-flex items-center gap-2 whitespace-nowrap", s.kind === "active" ? "text-accent" : s.kind === "pending" ? "text-fg-muted" : "text-ink", className)}>
+      <Dot kind={s.kind} />
+      {s.label}
     </span>
   );
 }
+/** The name the screens already import. */
+export const StatusPill = StatusLabel;

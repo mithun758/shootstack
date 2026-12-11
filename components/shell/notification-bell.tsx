@@ -50,9 +50,10 @@ export function NotificationBell({ className }: { className?: string }) {
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-3 rounded-card border border-line p-3">
             <div className="min-w-0"><p id="wa-label" className="text-sm font-medium">WhatsApp updates</p><p id="wa-hint" className="text-xs text-ink-2">We message the number on your account. Turn this off any time.</p></div>
-            <button type="button" role="switch" aria-checked={whatsapp} aria-labelledby="wa-label" aria-describedby="wa-hint" onClick={toggle} className="flex size-11 shrink-0 items-center justify-center">
-              <span className={cn("flex h-7 w-12 items-center rounded-full border px-0.5 transition-colors", whatsapp ? "justify-end border-iris bg-iris" : "justify-start border-line-strong bg-sunken")}>
-                <span className="size-5 rounded-full bg-white shadow" /></span>
+            <button type="button" role="switch" aria-checked={whatsapp} aria-labelledby="wa-label" aria-describedby="wa-hint" onClick={toggle} className="flex min-h-11 shrink-0 items-center gap-3">
+              <span className="mono w-7 text-right">{whatsapp ? "On" : "Off"}</span>
+              <span className={cn("flex h-6 w-11 items-center rounded-pill border border-ink px-0.5 transition-colors duration-[var(--t-base)]", whatsapp ? "justify-end" : "justify-start")}>
+                <span className="size-4 rounded-pill bg-ink" /></span>
             </button>
           </div>
           {count > 0 && <div className="flex justify-end"><Button variant="ghost" onClick={readAll}>Mark all as read</Button></div>}

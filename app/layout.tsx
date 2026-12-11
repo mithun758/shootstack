@@ -1,23 +1,32 @@
-import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { MotionProvider } from "@/components/motion/provider";
+import { RevealRoot } from "@/components/motion/reveal";
 import { Toaster } from "sonner";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+// Display and body are one family: Archivo. Labels and metadata are IBM Plex Mono.
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-display", display: "swap", weight: ["400", "500", "700", "800", "900"] });
+const plex = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   title: "ShootStack",
-  description: "Pro camera gear for creators, funded through brand deals.",
+  description: "Your brief in. A shoot-ready kit out. Gear for paid shoots in Bengaluru.",
 };
+export const viewport: Viewport = { themeColor: "#efefee" }; // colour-ok: the browser chrome needs a literal value
+
+// Reveal animation is an enhancement: the `js` class exists only when motion is welcome, and every reveal rule is
+// scoped to it, so the reduced-motion and no-script views are simply the finished page.
+const MOTION_GATE = `if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("js")`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" data-theme="dark" className={`${inter.variable} ${mono.variable}`}>
-      <body style={{ ["--font-heading" as string]: '"General Sans", var(--font-inter)' }}>
+    <html lang="en-IN" className={`${archivo.variable} ${plex.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: MOTION_GATE }} /></head>
+      <body>
         <MotionProvider>{children}</MotionProvider>
-        <Toaster position="bottom-right" theme="dark" toastOptions={{ style: { background: "var(--bg-elevated)", color: "var(--text-primary)", border: "1px solid var(--border-subtle)" }, descriptionClassName: "!text-[var(--text-secondary)]" }} />
+        <RevealRoot />
+        <Toaster position="bottom-right" theme="light" toastOptions={{ unstyled: false, style: { background: "var(--bg)", color: "var(--fg)", border: "1px solid var(--rule-strong)", borderRadius: 0, boxShadow: "none", fontFamily: "var(--font-mono)", fontSize: 12, letterSpacing: "0.04em" }, descriptionClassName: "!text-[var(--fg-2)]" }} />
       </body>
     </html>
   );

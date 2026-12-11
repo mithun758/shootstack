@@ -57,21 +57,21 @@ export function PhotoCapture({ shot, onCapture, onCancel }: { shot: { key: strin
   }
 
   return (
-    <motion.div role="dialog" aria-modal="true" aria-label={`Take the ${shot.label.toLowerCase()} photo`} className="fixed inset-0 z-50 flex flex-col bg-[#000]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.quick }}>
-      <div className="flex items-center justify-between px-4 py-3 text-white">
-        <div><p className="text-base font-semibold">{shot.label}</p><p className="text-sm text-white/80">{shot.help}</p></div>
-        <button type="button" onClick={onCancel} aria-label="Close camera" className="flex size-14 items-center justify-center rounded-full bg-white/10"><X size={24} strokeWidth={1.5} aria-hidden /></button>
+    <motion.div role="dialog" aria-modal="true" aria-label={`Take the ${shot.label.toLowerCase()} photo`} className="fixed inset-0 z-50 flex flex-col bg-ink" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.quick }}>
+      <div className="flex items-center justify-between px-4 py-3 text-canvas">
+        <div><p className="text-base font-semibold">{shot.label}</p><p className="text-sm text-canvas">{shot.help}</p></div>
+        <button type="button" onClick={onCancel} aria-label="Close camera" className="flex size-14 items-center justify-center rounded-full border border-canvas"><X size={24} strokeWidth={1.5} aria-hidden /></button>
       </div>
       <div className="relative min-h-0 flex-1">
         <video ref={videoRef} playsInline muted className="size-full object-cover" aria-hidden />
-        {live && <div className="absolute inset-0 text-white"><PhotoGuideOverlay shot={shot.key} label={`${shot.label} view`} /></div>}
-        {!live && <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-white/80"><p>No live camera here. Use your phone&apos;s camera or choose a photo.</p></div>}
+        {live && <div className="absolute inset-0 text-canvas"><PhotoGuideOverlay shot={shot.key} label={`${shot.label} view`} /></div>}
+        {!live && <div className="absolute inset-0 flex items-center justify-center p-8 text-center text-canvas"><p>No live camera here. Use your phone&apos;s camera or choose a photo.</p></div>}
       </div>
-      {error && <p role="alert" className="bg-black px-4 py-2 text-center text-sm text-white">{error}</p>}
-      <div className="flex items-center justify-center gap-4 bg-black px-4 py-5">
+      {error && <p role="alert" className="bg-ink px-4 py-2 text-center text-sm text-canvas">{error}</p>}
+      <div className="flex items-center justify-center gap-4 bg-ink px-4 py-5">
         <input ref={fileRef} type="file" accept="image/*" capture="environment" className="sr-only" aria-label={`Choose or take the ${shot.label.toLowerCase()} photo`} onChange={(e) => fromFile(e.target.files?.[0])} />
         <Button size="lg" onClick={() => fileRef.current?.click()} disabled={busy}><ImagePlus size={20} strokeWidth={1.5} aria-hidden />{live ? "Choose photo" : "Take or choose photo"}</Button>
-        {live && <button type="button" onClick={snap} disabled={busy} aria-label="Take photo" className="flex size-[72px] items-center justify-center rounded-full border-4 border-white bg-white/20 text-white active:scale-95 disabled:opacity-50"><Camera size={28} strokeWidth={1.5} aria-hidden /></button>}
+        {live && <button type="button" onClick={snap} disabled={busy} aria-label="Take photo" className="flex size-[72px] items-center justify-center rounded-full border-4 border-canvas text-canvas active:scale-95 disabled:opacity-50"><Camera size={28} strokeWidth={1.5} aria-hidden /></button>}
       </div>
     </motion.div>
   );

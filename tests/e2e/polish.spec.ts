@@ -462,7 +462,7 @@ test.describe("signature moments", () => {
     const ctx = await browser.newContext();
     await ctx.addInitScript(() => { (window as unknown as { __buzz: number[] }).__buzz = []; navigator.vibrate = ((pattern: unknown) => { (window as unknown as { __buzz: number[] }).__buzz.push(pattern as number); return true; }) as typeof navigator.vibrate; });
     const p = await ctx.newPage();
-    await p.goto("/design");
+    await p.goto("/design/legacy");
     const frame = p.locator("div.aspect-square").first();
     const corners = frame.locator("span.size-10");
     await expect(corners).toHaveCount(4);
@@ -489,7 +489,7 @@ test.describe("signature moments", () => {
   test("Gear Passport Flip: a 3D turn to the handover timeline, and a plain fade with reduced motion", async ({ browser }) => {
     test.setTimeout(180_000);
     const ctx = await browser.newContext(); const p = await ctx.newPage();
-    await p.goto("/design");
+    await p.goto("/design/legacy");
     const card = p.locator(".\\[perspective\\:1200px\\]").first();
     const turner = card.locator("> div").first();
     await card.getByRole("button", { name: "View history" }).click();
@@ -499,7 +499,7 @@ test.describe("signature moments", () => {
     await ctx.close();
 
     const calm = await browser.newContext({ reducedMotion: "reduce" }); const q = await calm.newPage();
-    await q.goto("/design");
+    await q.goto("/design/legacy");
     const c2 = q.locator(".\\[perspective\\:1200px\\]").first();
     await c2.getByRole("button", { name: "View history" }).click();
     await q.waitForTimeout(400);
@@ -513,7 +513,7 @@ test.describe("signature moments", () => {
     const ctx = await browser.newContext(); const p = await ctx.newPage();
     const errors: string[] = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto("/design");
+    await p.goto("/design/legacy");
     await expect(p.getByRole("heading", { name: "Signature moments" }).first()).toBeVisible();
     await p.getByRole("button", { name: "Replay all" }).first().click();
     await p.waitForTimeout(2500);

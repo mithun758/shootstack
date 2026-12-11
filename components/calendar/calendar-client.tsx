@@ -109,7 +109,7 @@ function Legend() {
     <ul className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-2" aria-label="Legend">
       <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-[4px] bg-iris" aria-hidden />Booked</li>
       <li className="flex items-center gap-2"><span className="hatched h-3 w-6 rounded-[4px] border border-iris" aria-hidden />Buffer after return</li>
-      <li className="flex items-center gap-2"><span className="hatched h-3 w-6 rounded-[4px] border border-slate bg-[color-mix(in_srgb,var(--slate)_20%,transparent)]" aria-hidden />Under repair</li>
+      <li className="flex items-center gap-2"><span className="hatched h-3 w-6 rounded-[4px] border border-line-strong bg-[color-mix(in_srgb,var(--slate)_20%,transparent)]" aria-hidden />Under repair</li>
       <li className="flex items-center gap-2"><span className="h-3 w-6 rounded-[4px] bg-coral" aria-hidden />Conflict while dragging</li>
     </ul>
   );
@@ -128,8 +128,8 @@ function Row({ item, from, gridW, columns, todayKey, reservations, bufferHours, 
       <div className="relative" style={{ width: gridW, backgroundImage: "linear-gradient(to right, var(--border-subtle) 1px, transparent 1px)", backgroundSize: `${DAY_W}px 100%` }}>
         {todayIdx >= 0 && <div aria-hidden className="absolute inset-y-0 bg-iris-soft" style={{ left: todayIdx * DAY_W, width: DAY_W }} />}
         {item.status === "UNDER_REPAIR" && (
-          <div className="hatched absolute inset-1 flex items-center rounded-control border border-slate bg-[color-mix(in_srgb,var(--slate)_16%,transparent)]">
-            <span className="sticky left-[216px] ml-3 inline-flex items-center gap-1.5 rounded-chip bg-surface px-2 py-1 text-xs font-medium text-slate"><Hammer size={14} strokeWidth={1.5} aria-hidden />Under repair</span>
+          <div className="hatched absolute inset-1 flex items-center rounded-control border border-line-strong bg-[color-mix(in_srgb,var(--slate)_16%,transparent)]">
+            <span className="sticky left-[216px] ml-3 inline-flex items-center gap-1.5 rounded-chip bg-surface px-2 py-1 text-xs font-medium text-ink-3"><Hammer size={14} strokeWidth={1.5} aria-hidden />Under repair</span>
           </div>
         )}
         {reservations.map((r) => (

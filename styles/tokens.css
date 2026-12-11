@@ -1,80 +1,80 @@
-/* Design tokens. The only place hex values live. */
-:root,
-[data-theme="dark"] {
-  --bg-base: #0d0e11;
-  --bg-surface: #15171c;
-  --bg-elevated: #1c1f26;
-  --bg-sunken: #0a0b0d;
-  --border-subtle: #252932;
-  --border-strong: #343947;
-  --text-primary: #f2f3f5;
-  --text-secondary: #a3a8b3;
-  --text-tertiary: #6b7280;
+/*
+ * Design tokens. The only place colour values live (scripts/check-colours.ts fails the build otherwise).
+ * Two colours plus one accent. The accent is small type, a dot, a 1px rule, a trace or a focus ring: never a fill.
+ *
+ * Contrast (WCAG 2.2 AA, checked in tests/unit/contrast.test.ts). Three values depart from the brief's exact hexes,
+ * which measured 4.49, 4.35 and 3.88 on the ground: accent #2F5BFF -> #2A54F0, muted #6E6F76 -> #64656C, and a
+ * lighter muted for the inverted ground.
+ */
+:root {
+  --ground: #efefee;
+  --stage: #e4e4e2;
+  --ink: #0d0d0f;
+  --ink-2: #43444a;
+  --muted: #64656c;
+  --accent: #2a54f0;
+  --accent-lift: #7c97ff;
+  --muted-on-ink: #9a9ba2;
+  --hairline: rgb(13 13 15 / 0.12);
+  --hairline-strong: rgb(13 13 15 / 0.55); /* a control's only boundary: 3:1 against the ground */
 
-  --primary: #4a5bf0;
-  --primary-hover: #5c6cf5;
-  --primary-pressed: #3c4bd6;
-  --primary-soft: color-mix(in srgb, #4a5bf0 14%, transparent);
-  --on-primary: #ffffff;
-  /* Iris for text and links. Derived, not in the brief: #4A5BF0 is only 3.45:1 on bg/surface. */
-  --primary-text: #8e9bff;
+  /* Semantic names the app uses. Inverted sections swap these and nothing else. */
+  --bg: var(--ground);
+  --bg-stage: var(--stage);
+  --fg: var(--ink);
+  --fg-2: var(--ink-2);
+  --fg-muted: var(--muted);
+  --fg-accent: var(--accent);
+  --rule: var(--hairline);
+  --rule-strong: var(--hairline-strong);
+  --scrim: rgb(13 13 15 / 0.55);
 
-  --mint: #2bd9a6;
-  --amber: #f5b544;
-  --coral: #ff6b6b;
-  --sky: #5ac8fa;
-  --slate: #8a93a6;
+  /* Names the screens used before the redesign. They resolve into the system and are removed as each screen is rebuilt. */
+  --mint: var(--fg);
+  --amber: var(--fg-accent);
+  --coral: var(--fg-accent);
+  --sky: var(--fg-accent);
+  --slate: var(--fg-muted);
+  --primary: var(--fg-accent);
+  --primary-soft: var(--bg-stage);
+  --border-subtle: var(--rule);
+  --border-strong: var(--rule-strong);
+  --text-primary: var(--fg);
+  --text-secondary: var(--fg-2);
+  --bg-canvas: var(--bg);
+  --bg-surface: var(--bg);
+  --bg-elevated: var(--bg);
+  --highlight: var(--rule);
+  --radius-control: 0;
+  --ease-standard: var(--ease);
+  --dur-quick: var(--t-fast);
 
-  --highlight: rgb(255 255 255 / 0.06);
-  --shadow-elevated: 0 8px 24px rgb(0 0 0 / 0.35);
-  --scrim: rgb(0 0 0 / 0.6);
-  color-scheme: dark;
-}
+  --radius-pill: 999px;
 
-[data-theme="light"] {
-  --bg-base: #f6f7f9;
-  --bg-surface: #ffffff;
-  --bg-elevated: #ffffff;
-  --bg-sunken: #eceef2;
-  --border-subtle: #e1e4ea;
-  --border-strong: #b9bfcb;
-  --text-primary: #14161a;
-  --text-secondary: #464c59;
-  --text-tertiary: #646b79;
+  /* One curve. Reveal tier for entrances, interaction tier for controls. */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-reveal: 1.05s;
+  --t-reveal-short: 0.85s;
+  --t-reveal-long: 1.25s;
+  --t-fast: 160ms;
+  --t-base: 220ms;
+  --t-slow: 280ms;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg-accent);
 
-  --primary: #4a5bf0;
-  --primary-hover: #3c4bd6;
-  --primary-pressed: #3140bd;
-  --primary-soft: color-mix(in srgb, #4a5bf0 12%, transparent);
-  --on-primary: #ffffff;
-  --primary-text: #3c4bd6;
-
-  /* Darker status inks so text and icons pass AA on light surfaces. */
-  --mint: #086b4e;
-  --amber: #7a5000;
-  --coral: #b02424;
-  --sky: #0a5f8a;
-  --slate: #566074;
-
-  --highlight: rgb(255 255 255 / 0.9);
-  --shadow-elevated: 0 8px 24px rgb(20 22 26 / 0.12);
-  --scrim: rgb(20 22 26 / 0.45);
   color-scheme: light;
 }
 
-:root {
-  --radius-chip: 6px;
-  --radius-control: 10px;
-  --radius-card: 16px;
-  --radius-modal: 24px;
-
-  --dur-instant: 80ms;
-  --dur-quick: 140ms;
-  --dur-base: 220ms;
-  --dur-slow: 360ms;
-  --dur-cinematic: 700ms;
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-
-  --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--primary);
+/* Inverted sections: the ink becomes the ground. */
+.inv {
+  --bg: var(--ink);
+  --bg-stage: var(--ink);
+  --fg: var(--ground);
+  --fg-2: var(--ground);
+  --fg-muted: var(--muted-on-ink);
+  --fg-accent: var(--accent-lift);
+  --rule: rgb(239 239 238 / 0.18);
+  --rule-strong: rgb(239 239 238 / 0.6);
+  color-scheme: dark;
+  background: var(--bg);
+  color: var(--fg);
 }
