@@ -1,0 +1,44 @@
+"use client";
+import { AnimatePresence, motion } from "motion/react";
+import { AlertTriangle, CheckCircle2, Clock, Hammer, Truck, XCircle, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { duration } from "@/components/motion/presets";
+
+export type Tone = "mint" | "amber" | "coral" | "sky" | "slate";
+
+export const STATUS: Record<string, { tone: Tone; label: string; icon: LucideIcon }> = {
+  RELEASED: { tone: "mint", label: "Released", icon: CheckCircle2 },
+  OK: { tone: "mint", label: "OK", icon: CheckCircle2 },
+  AVAILABLE: { tone: "mint", label: "Available", icon: CheckCircle2 },
+  PAID: { tone: "mint", label: "Paid", icon: CheckCircle2 },
+  HELD: { tone: "amber", label: "Held", icon: Clock },
+  PENDING: { tone: "amber", label: "Pending", icon: Clock },
+  DUE_TODAY: { tone: "amber", label: "Due today", icon: Clock },
+  DAMAGED: { tone: "coral", label: "Damaged", icon: AlertTriangle },
+  OVERDUE: { tone: "coral", label: "Overdue", icon: AlertTriangle },
+  REJECTED: { tone: "coral", label: "Rejected", icon: XCircle },
+  OUT: { tone: "sky", label: "Out on shoot", icon: Truck },
+  UNDER_REPAIR: { tone: "slate", label: "Under repair", icon: Hammer },
+};
+
+/** Colour never stands alone: every pill has an icon and a label. */
+export function StatusPill({ status, className }: { status: keyof typeof STATUS | string; className?: string }) {
+  const s = STATUS[status] ?? { tone: "slate" as Tone, label: status, icon: Clock };
+  const Icon = s.icon;
+  return (
+    <span className={cn("relative inline-flex h-6 items-center", className)}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={status}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          transition={{ duration: duration.quick }}
+          className="inline-flex items-center gap-1.5 rounded-chip px-2 py-1 text-xs font-medium"
+          style={{ color: `var(--${s.tone})`, background: `color-mix(in srgb, var(--${s.tone}) 14%, transparent)` }}
+        >
+          <Icon size={14} strokeWidth={1.5} aria-hidden />
+          {s.label}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}

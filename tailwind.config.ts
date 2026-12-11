@@ -7,7 +7,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        base: v("bg-base"),
+        canvas: v("bg-base"),
         surface: v("bg-surface"),
         elevated: v("bg-elevated"),
         sunken: v("bg-sunken"),

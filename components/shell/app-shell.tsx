@@ -4,7 +4,7 @@ import type { Role } from "@prisma/client";
 
 export function AppShell({ role, title, subtitle, children }: { role: Role; title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-base text-ink">
+    <div className="min-h-dvh bg-canvas text-ink">
       <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between px-4 md:px-6">
           <span className="font-heading text-base font-semibold">ShootStack <span className="ml-2 text-xs font-normal text-ink-2">{ROLE_LABEL[role]}</span></span>

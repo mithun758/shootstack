@@ -28,7 +28,7 @@ export default async function Login() {
                         <span className="block font-medium">{u.creator?.name ?? u.house?.name ?? ROLE_LABEL[role]}</span>
                         <span className="block text-xs text-ink-2">{u.creator ? `KYC ${u.creator.kycStatus.toLowerCase()}` : u.house ? "House account" : "Platform account"}</span>
                       </span>
-                      <span className="font-mono text-xs text-ink-3">{u.phone.slice(0, 5)}••••{u.phone.slice(-3)}</span>
+                      <span className="font-mono text-xs text-ink-2">{u.phone.slice(0, 5)}••••{u.phone.slice(-3)}</span>
                     </button>
                   </form>
                 </li>

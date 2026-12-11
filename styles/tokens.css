@@ -47,10 +47,10 @@
   --on-primary: #ffffff;
 
   /* Darker status inks so text and icons pass AA on light surfaces. */
-  --mint: #0a7d5c;
-  --amber: #8f5f00;
-  --coral: #c93232;
-  --sky: #0d6d9c;
+  --mint: #086b4e;
+  --amber: #7a5000;
+  --coral: #b02424;
+  --sky: #0a5f8a;
   --slate: #566074;
 
   --highlight: rgb(255 255 255 / 0.9);
