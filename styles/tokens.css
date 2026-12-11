@@ -15,6 +15,8 @@
   --accent: #2a54f0;
   --accent-lift: #7c97ff;
   --muted-on-ink: #9a9ba2;
+  /* The one deep blue ground, derived from the accent for the kit picker: 62% accent, 38% ink. */
+  --accent-deep: color-mix(in srgb, var(--accent) 62%, var(--ink));
   --hairline: rgb(13 13 15 / 0.12);
   --hairline-strong: rgb(13 13 15 / 0.55); /* a control's only boundary: 3:1 against the ground */
 
@@ -28,6 +30,7 @@
   --rule: var(--hairline);
   --rule-strong: var(--hairline-strong);
   --scrim: rgb(13 13 15 / 0.55);
+  --shadow-subject: rgb(13 13 15 / 0.2); /* the one shadow in the system: the cut-out product subject */
 
   /* Names the screens used before the redesign. They resolve into the system and are removed as each screen is rebuilt. */
   --mint: var(--fg);

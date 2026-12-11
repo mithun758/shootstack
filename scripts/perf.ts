@@ -20,6 +20,7 @@ interface Target { path: string; role: Role; label: string; interact?: (p: Page)
 
 const click = (name: RegExp | string, role: "button" | "link" = "button") => async (p: Page) => { await p.getByRole(role, { name }).first().click({ timeout: 8000 }); await p.waitForTimeout(500); };
 const targets: Target[] = [
+  { path: "/", role: null, label: "Landing", interact: async (p) => { await p.evaluate(() => document.querySelector("#kits")?.scrollIntoView()); await p.waitForTimeout(500); await p.locator('[data-kit="interview"]').click(); await p.waitForTimeout(900); await p.locator('[data-kit="food"]').click(); await p.waitForTimeout(900); } },
   { path: "/login", role: null, label: "Sign in", interact: click(/./) },
   { path: "/signup", role: null, label: "Sign up", interact: async (p) => { await p.getByRole("checkbox").first().click(); await p.getByLabel("Full name").click(); await p.keyboard.type("Test", { delay: 40 }); await p.waitForTimeout(400); } },
   { path: "/shoots", role: "CREATOR", label: "Creator: shoots", interact: click(/Notifications/) },
@@ -97,7 +98,7 @@ async function main() {
   const states = new Map<Role, Awaited<ReturnType<typeof signIn>>>();
   for (const r of ["CREATOR", "HOUSE_ADMIN", "OPS", "WAREHOUSE"] as const) states.set(r, await signIn(browser, r));
   const rows: { label: string; path: string; lcp: number; fcp: number; ttfb: number; inp: number; cls: number; js: number }[] = [];
-  for (const t of targets) {
+  for (const t of targets.filter((t) => !process.env.PERF_ONLY || t.label === process.env.PERF_ONLY)) {
     const runs = [];
     for (let i = 0; i < RUNS; i++) runs.push(await measure(browser, t, t.role ? states.get(t.role) : undefined));
     rows.push({ label: t.label, path: t.path, lcp: median(runs.map((r) => r.lcp)), fcp: median(runs.map((r) => r.fcp)), ttfb: median(runs.map((r) => r.ttfb)), inp: median(runs.map((r) => r.inp)), cls: median(runs.map((r) => r.cls)), js: median(runs.map((r) => r.js)) });

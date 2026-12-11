@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { REVEAL_OBSERVER } from "./presets";
+import { onScroll } from "@/lib/scroll";
 
 /**
  * The one IntersectionObserver. Anything marked data-reveal waits for the screen, then gets `.in` and is let go.
@@ -15,9 +16,16 @@ function start() {
   const root = document.documentElement;
   if (!root.classList.contains("js")) return;
 
+  const pending = new Set<Element>();
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); pending.delete(e.target); }
   }, REVEAL_OBSERVER);
+  // The last stretch of a page sits inside the observer's bottom margin and can never intersect. Once the page
+  // has been scrolled to its end, anything still waiting and actually on screen is revealed.
+  onScroll(() => {
+    if (!pending.size || window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 2) return;
+    pending.forEach((el) => { const r = el.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > 0) { el.classList.add("in"); io.unobserve(el); pending.delete(el); } });
+  });
 
   const seen = new WeakSet<Element>();
   const scan = () => {
@@ -26,7 +34,7 @@ function start() {
       seen.add(el);
       const r = el.getBoundingClientRect();
       if (r.top < window.innerHeight && r.bottom > 0) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("in")));
-      else io.observe(el);
+      else { io.observe(el); pending.add(el); }
     });
   };
   let queued = false;
@@ -52,10 +60,11 @@ export function Reveal<T extends React.ElementType = "div">({ as, kind = "up", d
   return <Tag data-reveal={kind} className={className} style={{ ...style, ["--d" as string]: `${delay}s` }} {...rest}>{children}</Tag>;
 }
 
-/** Display type that rises line by line out of a clipped mask. Lines are given, not measured, so it never reflows. */
-export function Lines({ lines, as: Tag = "span", className, delay = 0 }: { lines: React.ReactNode[]; as?: React.ElementType; className?: string; delay?: number }) {
+/** Display type that rises line by line out of a clipped mask. Lines are given, not measured, so it never reflows.
+ *  `load` animates from CSS at page load (use it above the fold) instead of waiting for the scroll observer. */
+export function Lines({ lines, as: Tag = "span", className, delay = 0, load }: { lines: React.ReactNode[]; as?: React.ElementType; className?: string; delay?: number; load?: boolean }) {
   return (
-    <Tag data-reveal="lines" className={className} style={{ ["--d" as string]: `${delay}s` }}>
+    <Tag {...(load ? { "data-load": "lines" } : { "data-reveal": "lines" })} className={className} style={{ ["--d" as string]: `${delay}s` }}>
       {lines.map((l, i) => <span key={i} className="line" style={{ ["--i" as string]: i }}><span>{l}</span></span>)}
     </Tag>
   );

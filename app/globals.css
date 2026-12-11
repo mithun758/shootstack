@@ -30,11 +30,20 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; letter-spac
 ::selection { background: var(--fg); color: var(--bg); }
 
 /* ───── Reveal tier. Scoped to .js: without it the page is simply finished. ───── */
-.js [data-reveal] { transition: transform var(--t-reveal) var(--ease), opacity var(--t-reveal) var(--ease); transition-delay: var(--d, 0s); }
+.js [data-reveal] { transition: transform var(--t-reveal) var(--ease), opacity var(--t-reveal) var(--ease), clip-path var(--t-reveal-long) var(--ease); transition-delay: var(--d, 0s); }
 .js [data-reveal="up"], .js [data-reveal=""] { opacity: 0; transform: translateY(0.6em); }
+.js [data-reveal="up"].in, .js [data-reveal=""].in { opacity: 1; transform: none; }
 .js [data-reveal="fade"] { opacity: 0; }
-.js [data-reveal="rule"] { transform: scaleX(0); transform-origin: left; opacity: 1; transition-duration: var(--t-reveal-long); }
-.js [data-reveal].in { opacity: 1; transform: none; }
+.js [data-reveal="fade"].in { opacity: 1; }
+.js [data-reveal="rule"] { transform: scaleX(0); transform-origin: left; transition-duration: var(--t-reveal-long); }
+.js [data-reveal="rule"].in { transform: none; }
+.js [data-reveal="clip"] { clip-path: inset(100% 0 0 0); }
+.js [data-reveal="clip"].in { clip-path: inset(0); }
+/* A path that draws itself: give it pathLength="1". */
+.js [data-reveal="draw"] .draw { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset var(--t-reveal-long) var(--ease); transition-delay: var(--d, 0s); }
+.js [data-reveal="draw"].in .draw { stroke-dashoffset: 0; }
+.js [data-reveal="draw"] .fade-in { opacity: 0; transition: opacity var(--t-reveal) var(--ease); transition-delay: calc(var(--d, 0s) + 0.9s); }
+.js [data-reveal="draw"].in .fade-in { opacity: 1; }
 /* Lines of display type rise out of a clipped mask. */
 .line { display: block; overflow: clip; padding-bottom: 0.08em; margin-bottom: -0.08em; }
 .line > span { display: block; }
@@ -109,3 +118,49 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; letter-spac
 @keyframes ov-drawer-out { from { transform: none; opacity: 1; } to { transform: translateX(32px); opacity: 0; } }
 @keyframes ov-sheet-in { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ov-sheet-out { from { transform: none; opacity: 1; } to { transform: translateY(32px); opacity: 0; } }
+
+/* ───── Landing: hero ───── */
+.hero { --S: clamp(88px, 20.5vw, 304px); --p: 0; margin-top: 64px; min-height: calc(100svh - 64px); padding-top: clamp(28px, 5vh, 56px); padding-bottom: calc(var(--S) * 0.64); }
+.poster { position: absolute; left: -2.5%; width: 105%; bottom: 0; font-family: var(--font-display); font-size: var(--S); font-weight: 900; line-height: 0.74; letter-spacing: -0.055em; color: var(--ink); pointer-events: none; user-select: none; }
+.poster-in { display: flex; justify-content: space-between; transform: translateY(calc(0.1em - var(--p) * 5vh)); }
+.subject { position: absolute; right: -4vw; bottom: 0; width: min(58vw, 940px); pointer-events: none; }
+.subject-in { transform: translateY(calc(var(--p) * 5vh)); filter: drop-shadow(0 26px 34px var(--shadow-subject)); }
+.subject-in svg, .subject-in img { display: block; width: 100%; height: auto; }
+@media (max-width: 767px) { .hero-copy { padding-bottom: 30vw; } .subject { width: min(70vw, 940px); bottom: calc(var(--S) * 0.18); } }
+
+/* ───── Landing: pinned counter-travel stage ───── */
+.how { --p: 0; --rot: 0deg; height: 320vh; }
+.how-stage { position: sticky; top: 0; height: 100svh; overflow: clip; isolation: isolate; }
+.how-marquee { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; overflow: clip; }
+.how-track { display: flex; width: max-content; white-space: nowrap; font-family: var(--font-display); font-weight: 900; font-size: clamp(78px, 17vw, 250px); line-height: 0.8; letter-spacing: -0.05em; color: color-mix(in srgb, var(--fg) 14%, transparent); transform: translateX(calc(var(--p) * -33.333%)); }
+.how-lens { position: absolute; z-index: 2; width: min(56vw, 600px); right: 6vw; top: 50%; translate: 0 -50%; }
+.how-copy { position: absolute; z-index: 3; left: 0; right: 0; top: 50%; translate: 0 -50%; pointer-events: none; }
+.how-step { position: absolute; width: 34ch; max-width: 100%; clip-path: inset(0 0 100% 0); transform: translateY(0.6em); transition: clip-path var(--t-reveal-short) var(--ease), transform var(--t-reveal-short) var(--ease); }
+.how-step[data-on="true"] { clip-path: inset(0); transform: none; }
+.how-copy ol { position: relative; height: 9.5rem; }
+@media (max-width: 767px) { .how-lens { right: 5vw; top: 64%; } .how-copy { top: 14%; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .how-step { transition: none; } }
+/* Reduced motion or no script: the pin is dropped and all five steps simply sit in a column. */
+html:not(.js) .how { height: auto; }
+html:not(.js) .how-stage { position: relative; height: auto; display: grid; gap: 2rem; padding: 6rem 0; }
+html:not(.js) .how-marquee { position: absolute; }
+html:not(.js) .how-lens { position: relative; right: auto; top: auto; translate: none; margin: 0 auto; }
+html:not(.js) .how-copy { position: relative; top: auto; translate: none; }
+html:not(.js) .how-copy ol { height: auto; display: grid; gap: 1.25rem; }
+html:not(.js) .how-step { position: static; clip-path: none; transform: none; }
+html:not(.js) .how-readout { display: none; }
+
+/* ───── Landing: the closing wordmark, cropped by the bottom of the page ───── */
+.wordmark { display: flex; justify-content: space-between; width: 105%; margin-left: -2.5%; white-space: nowrap; font-family: var(--font-display); font-weight: 900; font-stretch: 72%; font-size: clamp(64px, 19.5vw, 300px); line-height: 0.74; letter-spacing: -0.055em; color: var(--fg); transform: translateY(0.19em); user-select: none; }
+
+/* ───── Load reveals: the first screen animates from CSS alone, so it never waits for the page's JavaScript ─────
+   (On a throttled phone, hydration lands seconds after first paint; a reveal that waits for it makes the first screen
+   late.) Only under .js, so reduced motion and no-script are the finished page. */
+.js [data-load] { animation: load-up var(--t-reveal) var(--ease) both; animation-delay: var(--d, 0s); }
+.js [data-load="clip"] { animation-name: load-clip; animation-duration: var(--t-reveal-long); }
+.js [data-load="fade"] { animation-name: load-fade; }
+.js [data-load="lines"] .line > span { animation: load-line var(--t-reveal) var(--ease) both; animation-delay: calc(var(--d, 0s) + var(--i, 0) * 90ms); }
+@keyframes load-up { from { opacity: 0; transform: translateY(0.6em); } to { opacity: 1; transform: none; } }
+@keyframes load-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes load-clip { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes load-line { from { transform: translateY(105%); } to { transform: none; } }

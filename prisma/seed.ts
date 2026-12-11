@@ -3,59 +3,10 @@ import { randomBytes } from "node:crypto";
 import { itemDepositPaise } from "../lib/domain/deposit";
 import { rentalDays } from "../lib/domain/pricing";
 import { bookingLateFeePaise } from "../lib/domain/lateFees";
+import { CATALOGUE as catalogue, HOUSES as houses, TEMPLATES as templates, serialFor } from "./demo-world";
 
 const db = new PrismaClient();
 const paise = (rupees: number) => rupees * 100;
-
-const houses = [
-  { name: "Frame & Flare Rentals", address: "14, 80 Feet Road, Indiranagar, Bengaluru 560038", pickupLocation: "Ground floor, Indiranagar" },
-  { name: "Lensworks Bengaluru", address: "221, 5th Block, Koramangala, Bengaluru 560095", pickupLocation: "Studio entrance, Koramangala" },
-  { name: "Northlight Gear Co.", address: "7, Cunningham Road, Vasanth Nagar, Bengaluru 560052", pickupLocation: "Reception, Cunningham Road" },
-];
-
-type Seed = [name: string, category: string, valueRupees: number, dayRateRupees: number, components: string[]];
-const catalogue: Seed[] = [
-  ["Sony FX3 Cinema Line Camera", "CAMERA", 395000, 6500, ["Camera body", "Battery NP-FZ100 x2", "Charger", "Body cap", "XLR handle unit"]],
-  ["Sony A7S III", "CAMERA", 320000, 5000, ["Camera body", "Battery NP-FZ100 x2", "Charger", "Body cap"]],
-  ["Sony 24-70mm f/2.8 GM II", "LENS", 215000, 2800, ["Lens", "Front cap", "Rear cap", "Hood"]],
-  ["Sony 16-35mm f/2.8 GM", "LENS", 190000, 2500, ["Lens", "Front cap", "Rear cap", "Hood"]],
-  ["Sony 70-200mm f/2.8 GM II", "LENS", 250000, 3200, ["Lens", "Front cap", "Rear cap", "Hood", "Tripod foot"]],
-  ["Sony 35mm f/1.4 GM", "LENS", 145000, 2000, ["Lens", "Front cap", "Rear cap", "Hood"]],
-  ["Sigma 18-35mm f/1.8 Art", "LENS", 75000, 1400, ["Lens", "Front cap", "Rear cap", "Hood"]],
-  ["Sigma 85mm f/1.4 DG DN", "LENS", 90000, 1500, ["Lens", "Front cap", "Rear cap", "Hood"]],
-  ["Tamron 28-75mm f/2.8 G2", "LENS", 80000, 1200, ["Lens", "Front cap", "Rear cap", "Hood"]],
-  ["Samyang 12mm T2.2 Cine", "LENS", 55000, 1100, ["Lens", "Front cap", "Rear cap", "Gear ring"]],
-  ["Aputure 300d II", "LIGHTING", 105000, 2200, ["Light head", "Control box", "Reflector", "Power cable", "Head cable", "Carry case"]],
-  ["Aputure 120d II", "LIGHTING", 70000, 1500, ["Light head", "Control box", "Reflector", "Power cable", "Carry case"]],
-  ["Aputure Amaran 200x", "LIGHTING", 42000, 1100, ["Light head", "Controller", "Reflector", "Power adapter", "Carry bag"]],
-  ["Aputure Amaran 100x", "LIGHTING", 28000, 800, ["Light head", "Reflector", "Power adapter", "Carry bag"]],
-  ["Aputure MC Pro RGB (4 kit)", "LIGHTING", 68000, 1300, ["Light x4", "Charging case", "Diffusers x4", "Clamps x4"]],
-  ["Godox SL60W", "LIGHTING", 14000, 450, ["Light head", "Reflector", "Power cable"]],
-  ["Godox VL300", "LIGHTING", 52000, 1200, ["Light head", "Reflector", "Power cable", "Carry case"]],
-  ["Nanlite Forza 60B", "LIGHTING", 36000, 900, ["Light head", "Reflector", "Power adapter", "Carry bag"]],
-  ["Nanlite PavoTube II 30X (2 kit)", "LIGHTING", 42000, 1000, ["Tube x2", "Power adapters x2", "Mounts x2", "Carry case"]],
-  ["Aputure Lightdome II", "LIGHTING", 22000, 600, ["Softbox", "Bowens ring", "Grid", "Carry bag"]],
-  ["Manfrotto Nitrotech 612 Tripod", "LIGHTING", 38000, 700, ["Tripod", "Fluid head", "Carry bag"]],
-  ["DJI RS 3 Pro", "GIMBAL", 82000, 1800, ["Gimbal", "Battery grip", "Quick-release plate", "Tripod base", "Carry case", "Charging cable"]],
-  ["DJI RS 3", "GIMBAL", 52000, 1200, ["Gimbal", "Quick-release plate", "Tripod base", "Carry case", "Charging cable"]],
-  ["DJI RS 4 Pro Combo", "GIMBAL", 95000, 2000, ["Gimbal", "Briefcase handle", "Extended grip", "Focus motor", "Carry case"]],
-  ["DJI RSC 2", "GIMBAL", 38000, 900, ["Gimbal", "Quick-release plate", "Tripod base", "Carry case"]],
-  ["Zhiyun Crane 4", "GIMBAL", 62000, 1300, ["Gimbal", "Handle grip", "Quick-release plate", "Carry case"]],
-  ["Zhiyun Weebill 3S", "GIMBAL", 36000, 800, ["Gimbal", "Handle grip", "Tripod base", "Carry case"]],
-  ["DJI Ronin 4D Handle Kit", "GIMBAL", 120000, 2600, ["Gimbal stabiliser", "Handle", "Battery", "Carry case"]],
-  ["Sennheiser MKE 600", "AUDIO", 30000, 600, ["Shotgun mic", "Foam windshield", "Shock mount", "XLR cable"]],
-  ["Rode NTG5", "AUDIO", 34000, 650, ["Shotgun mic", "Windshield", "Shock mount", "Pouch"]],
-  ["Rode Wireless PRO", "AUDIO", 32000, 700, ["Receiver", "Transmitters x2", "Lavalier mics x2", "Charging case"]],
-  ["DJI Mic 2 (2 TX kit)", "AUDIO", 24000, 600, ["Receiver", "Transmitters x2", "Charging case", "Windscreens"]],
-  ["Zoom H6 Recorder", "AUDIO", 28000, 550, ["Recorder", "Capsule X/Y", "SD card", "Batteries x4"]],
-  ["Hollyland Mars 4K Monitor TX/RX", "AUDIO", 48000, 1200, ["Transmitter", "Receiver", "Antennas", "Cables", "Carry case"]],
-  ["SmallHD Indie 7 Monitor", "CAMERA", 110000, 1600, ["Monitor", "Sun hood", "Battery plate", "HDMI cable"]],
-  ["Atomos Ninja V+", "CAMERA", 92000, 1400, ["Recorder", "Battery x2", "Charger", "HDMI cable"]],
-  ["Tilta Camera Cage for FX3", "CAMERA", 18000, 400, ["Cage", "Top handle", "Allen keys"]],
-  ["SmallRig Matte Box Kit", "CAMERA", 24000, 500, ["Matte box", "Rod adapters", "Filter tray", "Flags"]],
-  ["Tiffen ND Filter Set 82mm", "LENS", 16000, 350, ["ND 0.6", "ND 0.9", "ND 1.2", "Pouch"]],
-  ["Kino Flo Diva-Lite 415", "LIGHTING", 88000, 1700, ["Fixture", "Ballast", "Barn doors", "Power cable", "Carry case"]],
-];
 
 type U = { phone: string; role: Role; houseIdx?: number; creator?: { name: string; dob: string; handle: string; kyc: KycStatus } };
 const users: U[] = [
@@ -82,7 +33,7 @@ async function main() {
 
   for (const [i, [name, category, value, rate, components]] of catalogue.entries()) {
     const house = houseRows[i % 3];
-    const serial = `${category.slice(0, 3)}-${String(1000 + i)}`;
+    const serial = serialFor(i, category);
     const ruleType: DepositRuleType = value < 30000 ? "FIXED" : "PERCENT_OF_VALUE";
     const ruleAmount = ruleType === "FIXED" ? paise(Math.round(value * 0.5)) : 25;
     await db.item.upsert({
@@ -97,12 +48,6 @@ async function main() {
     });
   }
 
-  const templates: Record<string, { category: string; qty: number }[]> = {
-    product: [{ category: "CAMERA", qty: 1 }, { category: "LENS", qty: 2 }, { category: "LIGHTING", qty: 3 }],
-    interview: [{ category: "CAMERA", qty: 1 }, { category: "LENS", qty: 1 }, { category: "LIGHTING", qty: 2 }, { category: "AUDIO", qty: 2 }],
-    "travel vlog": [{ category: "CAMERA", qty: 1 }, { category: "LENS", qty: 1 }, { category: "GIMBAL", qty: 1 }, { category: "AUDIO", qty: 1 }],
-    food: [{ category: "CAMERA", qty: 1 }, { category: "LENS", qty: 2 }, { category: "LIGHTING", qty: 2 }],
-  };
   for (const [shootType, lines] of Object.entries(templates)) {
     await db.kitTemplate.upsert({ where: { shootType }, update: { lines }, create: { shootType, lines } });
   }

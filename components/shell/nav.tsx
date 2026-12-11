@@ -24,7 +24,7 @@ export function Nav({ links, cta, home = "/", right }: { links: NavLink[]; cta?:
             const on = path === l.href || path.startsWith(`${l.href}/`);
             return (
               <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
-                className={cn("mono hidden min-h-11 items-center border-b border-transparent transition-colors duration-[var(--t-fast)] hover:border-accent hover:text-accent md:flex", on ? "border-ink" : "text-ink-2")}>
+                className={cn("mono hidden min-h-11 min-w-11 items-center justify-center border-b border-transparent transition-colors duration-[var(--t-fast)] hover:border-accent hover:text-accent md:flex", on ? "border-ink" : "text-ink-2")}>
                 {l.label}
               </Link>
             );

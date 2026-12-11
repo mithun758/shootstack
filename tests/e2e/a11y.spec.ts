@@ -4,7 +4,7 @@ import { cleanup, db, makeCreator, signInAs } from "./helpers";
 
 /** WCAG 2.2 AA on every main screen, for every role, at desktop and phone width. */
 const SCREENS: { role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE" | null; paths: string[] }[] = [
-  { role: null, paths: ["/login", "/signup"] },
+  { role: null, paths: ["/", "/login", "/signup"] },
   { role: "CREATOR", paths: ["/shoots", "/new-shoot", "/wallet"] },
   { role: "HOUSE_ADMIN", paths: ["/today", "/inbox", "/calendar", "/catalogue", "/concerns", "/passports", "/deposits"] },
   { role: "OPS", paths: ["/kyc-queue", "/kit-queue"] },

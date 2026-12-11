@@ -6,7 +6,8 @@ import { RevealRoot } from "@/components/motion/reveal";
 import { Toaster } from "sonner";
 
 // Display and body are one family: Archivo. Labels and metadata are IBM Plex Mono.
-const archivo = Archivo({ subsets: ["latin"], variable: "--font-display", display: "swap", weight: ["400", "500", "700", "800", "900"] });
+// Variable weight and width, so the wordmark can run condensed across a full-width line.
+const archivo = Archivo({ subsets: ["latin"], variable: "--font-display", display: "swap", axes: ["wdth"] });
 const plex = IBM_Plex_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap", weight: ["400", "500"] });
 
 export const metadata: Metadata = {

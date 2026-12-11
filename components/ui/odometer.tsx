@@ -21,3 +21,13 @@ export function Odometer({ paise, className }: { paise: number; className?: stri
     </span>
   );
 }
+
+/** A plain count that rolls digit by digit, with no currency. */
+export function RollingNumber({ value, className }: { value: number; className?: string }) {
+  const text = String(value);
+  return (
+    <span className={cn("fig inline-flex items-end", className)} aria-label={text} role="text">
+      {[...text].map((ch, i) => <Digit key={text.length - i} d={Number(ch)} />)}
+    </span>
+  );
+}
