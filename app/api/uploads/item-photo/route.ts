@@ -20,7 +20,7 @@ const fail = (message: string, status: number) => NextResponse.json({ ok: false,
 
 export async function POST(req: Request) {
   const user = await getSession();
-  if (!user || user.role !== "HOUSE_ADMIN" || !user.houseId) return fail("You do not have access to this", 403);
+  if (!user || (user.role !== "HOUSE_ADMIN" && user.role !== "INVENTORY") || !user.houseId) return fail("You do not have access to this", 403);
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

@@ -5,6 +5,7 @@ import { rentalDays } from "../lib/domain/pricing";
 import { bookingLateFeePaise } from "../lib/domain/lateFees";
 import { CATALOGUE as catalogue, HOUSES as houses, TEMPLATES as templates, serialFor } from "./demo-world";
 import { imageKeyFor } from "../lib/gear-models";
+import { modelKeyFor } from "../lib/gear-catalogue";
 
 const db = new PrismaClient();
 const paise = (rupees: number) => rupees * 100;
@@ -17,6 +18,7 @@ const users: U[] = [
   { phone: "+919000000006", role: "HOUSE_ADMIN", houseIdx: 2 },
   { phone: "+919000000003", role: "WAREHOUSE", houseIdx: 0 },
   { phone: "+919000000007", role: "WAREHOUSE", houseIdx: 1 },
+  { phone: "+919000000008", role: "INVENTORY", houseIdx: 0 },
   { phone: "+919000000004", role: "AGENCY" },
   { phone: "+919000000011", role: "CREATOR", creator: { name: "Ananya Rao", dob: "1998-03-14", handle: "@ananya.frames", kyc: "ACTIVE" } },
   { phone: "+919000000012", role: "CREATOR", creator: { name: "Rohan Mehta", dob: "1996-09-02", handle: "@rohanontheroad", kyc: "ACTIVE" } },
@@ -39,12 +41,12 @@ async function main() {
     const ruleAmount = ruleType === "FIXED" ? paise(Math.round(value * 0.5)) : 25;
     await db.item.upsert({
       where: { houseId_serial: { houseId: house.id, serial } },
-      update: { imageKey: imageKeyFor(name) },
+      update: { imageKey: imageKeyFor(name), modelKey: modelKeyFor(name) },
       create: {
         houseId: house.id, name, category, serial,
         valueInrPaise: paise(value), dayRateInrPaise: paise(rate),
         depositRuleType: ruleType, depositRuleAmount: ruleAmount,
-        imageKey: imageKeyFor(name), components, photos: [], qrCode: `SS-${randomBytes(5).toString("hex").toUpperCase()}`,
+        imageKey: imageKeyFor(name), modelKey: modelKeyFor(name), components, photos: [], qrCode: `SS-${randomBytes(5).toString("hex").toUpperCase()}`,
       },
     });
   }

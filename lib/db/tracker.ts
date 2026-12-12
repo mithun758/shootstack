@@ -19,7 +19,7 @@ export function activeRental(creatorId: string) {
     select: {
       id: true, briefId: true, returnAt: true, lateFeePaise: true, brief: { select: { shootType: true } }, deposit: { select: { heldPaise: true, deductedPaise: true } },
       house: { select: { lateFeePerDayPct: true } },
-      items: { where: { lineStatus: "APPROVED" }, select: { itemId: true, dayRatePaise: true, item: { select: { name: true, category: true, imageKey: true, catalogImagePath: true } } } },
+      items: { where: { lineStatus: "APPROVED" }, select: { itemId: true, dayRatePaise: true, item: { select: { name: true, category: true, modelKey: true } } } },
     },
   });
 }

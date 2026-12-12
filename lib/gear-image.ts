@@ -1,33 +1,52 @@
-import manifestJson from "./gear-images.json";
 import { drawingFor, type GearDrawing } from "./gear-models";
 
-export interface Size { width: number; height: number }
-/** One keyed product shot: the 1600 px file and the 640 px file, each with its real pixel size. */
-export interface ManifestEntry { full: Size; small: Size }
-export type GearManifest = Record<string, ManifestEntry>;
-const manifest = manifestJson as GearManifest;
+/** A GearImage row as the resolver sees it. */
+export interface ImageRow {
+  id: string; modelKey: string; itemId: string | null; storagePath: string; width: number; height: number;
+  source: "UPLOAD" | "WIKIMEDIA" | "UNSPLASH" | "PEXELS"; author: string | null; licence: string | null; sourceUrl: string | null;
+  status: "PENDING_REVIEW" | "APPROVED" | "REJECTED"; isCover: boolean; sortOrder: number;
+}
 
-export interface GearItem { name: string; category: string; imageKey?: string | null; catalogImagePath?: string | null }
+export interface Attribution { text: string; url: string | null }
+/** What a screen needs to show one picture: its files, its real size, and who to credit. */
+export interface ResolvedImage {
+  id: string; alt: string; width: number; height: number;
+  src: { w1600: string; w640: string; original: string };
+  attribution: Attribution | null;
+}
 
-export type GearImage =
-  | { kind: "uploaded"; src: string; alt: string }
-  | { kind: "generated"; key: string; alt: string; full: Size; small: Size; src: { avif640: string; webp640: string; avif1600: string; webp1600: string } }
-  | { kind: "drawing"; drawing: GearDrawing; alt: string };
+const publicBase = () => (process.env.NEXT_PUBLIC_GEAR_PUBLIC_BASE ? process.env.NEXT_PUBLIC_GEAR_PUBLIC_BASE : process.env.NEXT_PUBLIC_SUPABASE_URL ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gear-public/` : "/gear-public/");
+/** Files for one image live side by side: <base>-1600.webp, <base>-640.webp and the untouched original <base>-orig.<ext>. */
+export const imageFiles = (storagePath: string) => ({ w1600: `${storagePath}-1600.webp`, w640: `${storagePath}-640.webp` });
 
-const publicBase = () => process.env.NEXT_PUBLIC_SUPABASE_URL ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gear-public/` : "/gear-public/";
-export const GEAR_DIR = "/assets/gear";
+const SOURCE_LABEL = { UPLOAD: "", WIKIMEDIA: "WIKIMEDIA", UNSPLASH: "UNSPLASH", PEXELS: "PEXELS" } as const;
+
+/** "PHOTO · J. DOE · CC BY-SA 4.0 · WIKIMEDIA". Our own photos need no credit; everyone else's always has one. */
+export function attributionFor(r: Pick<ImageRow, "source" | "author" | "licence" | "sourceUrl">): Attribution | null {
+  if (r.source === "UPLOAD") return null;
+  const parts = ["PHOTO", (r.author ?? "UNKNOWN").toUpperCase(), (r.licence ?? "").toUpperCase(), SOURCE_LABEL[r.source]].filter(Boolean);
+  return { text: parts.join(" · "), url: r.sourceUrl };
+}
+
+export function toResolved(r: ImageRow, alt: string): ResolvedImage {
+  const f = imageFiles(r.storagePath);
+  return { id: r.id, alt, width: r.width, height: r.height, src: { w1600: publicBase() + f.w1600, w640: publicBase() + f.w640, original: publicBase() + r.storagePath }, attribution: attributionFor(r) };
+}
+
+export interface GearItemRef { id: string; name: string; category: string; modelKey?: string | null }
+export interface ResolvedGear { cover: ResolvedImage | null; gallery: ResolvedImage[]; drawing: GearDrawing }
 
 /**
- * The picture for an item, in one place. In order: a photo the admin uploaded, the keyed product shot for its model,
- * then a hairline drawing of its kind. There is always an answer, so the UI never shows a broken image or an empty box.
+ * The pictures for an item, in one place: the unit's own approved photos first, then the model's approved gallery with its
+ * cover leading, then (when there are none) a drawing of that kind of gear. Anything not APPROVED is never returned, whatever
+ * the caller passed in, so a pending or rejected picture cannot reach a customer through this function.
  */
-export function getGearImage(item: GearItem, manifestOverride: GearManifest = manifest): GearImage {
-  const alt = item.name;
-  if (item.catalogImagePath) return { kind: "uploaded", src: publicBase() + item.catalogImagePath.replace(/^\/+/, ""), alt };
-  const entry = item.imageKey ? manifestOverride[item.imageKey] : undefined;
-  if (item.imageKey && entry) {
-    const k = item.imageKey;
-    return { kind: "generated", key: k, alt, full: entry.full, small: entry.small, src: { avif640: `${GEAR_DIR}/${k}-640.avif`, webp640: `${GEAR_DIR}/${k}-640.webp`, avif1600: `${GEAR_DIR}/${k}-1600.avif`, webp1600: `${GEAR_DIR}/${k}-1600.webp` } };
-  }
-  return { kind: "drawing", drawing: drawingFor(item.category, item.name), alt };
+export function getGearImages(item: GearItemRef, rows: ImageRow[]): ResolvedGear {
+  const ok = rows.filter((r) => r.status === "APPROVED");
+  const byOrder = (a: ImageRow, b: ImageRow) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id);
+  const own = ok.filter((r) => r.itemId === item.id).sort(byOrder);
+  const model = ok.filter((r) => r.itemId === null && !!item.modelKey && r.modelKey === item.modelKey).sort((a, b) => Number(b.isCover) - Number(a.isCover) || byOrder(a, b));
+  const gallery = [...own, ...model].map((r) => toResolved(r, item.name));
+  return { cover: gallery[0] ?? null, gallery, drawing: drawingFor(item.category, item.name) };
 }
+export const getGearImage = (item: GearItemRef, rows: ImageRow[]): ResolvedImage | null => getGearImages(item, rows).cover;

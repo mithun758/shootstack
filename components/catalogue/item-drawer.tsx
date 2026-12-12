@@ -14,10 +14,12 @@ import { itemDepositPaise } from "@/lib/domain/deposit";
 import { CATEGORIES, CATEGORY_LABEL, MAX_PHOTOS_PER_ITEM, parseRupeesToPaise } from "@/lib/validation/item";
 import { removePhotoAction, saveItemAction, type SaveState } from "@/app/(house)/catalogue/actions";
 import type { ItemDTO, PhotoUrls } from "./types";
+import { ImageManager } from "./image-manager";
 
 const rupees = (paise: number) => (paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2));
 
-export function ItemDrawer({ open, onOpenChange, item, photoUrls, onCreated, onOpenQr }: {
+export function ItemDrawer({ open, onOpenChange, item, photoUrls, onCreated, onOpenQr, canCheckLicence = true }: {
+  canCheckLicence?: boolean;
   open: boolean; onOpenChange: (o: boolean) => void; item: ItemDTO | null; photoUrls: PhotoUrls;
   onCreated: (id: string) => void; onOpenQr: (i: ItemDTO) => void;
 }) {
@@ -104,6 +106,7 @@ export function ItemDrawer({ open, onOpenChange, item, photoUrls, onCreated, onO
         </div>
       </form>
 
+      {item?.modelKey && itemId && <ImageManager itemId={itemId} modelKey={item.modelKey} itemName={item.name} category={item.category} images={item.images} canCheckLicence={canCheckLicence} />}
       <Photos itemId={itemId} photos={item?.photos ?? []} urls={photoUrls} />
     </Drawer>
   );

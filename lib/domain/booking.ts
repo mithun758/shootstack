@@ -12,7 +12,7 @@ export type BookingStatus =
 export type BookingEvent =
   | "SUBMIT" | "APPROVE" | "REJECT" | "FUND" | "PICK_UP" | "RETURN" | "INSPECT" | "SETTLE" | "CANCEL";
 
-export type ActorRole = "CREATOR" | "HOUSE_ADMIN" | "WAREHOUSE" | "OPS" | "AGENCY" | "SYSTEM";
+export type ActorRole = "CREATOR" | "HOUSE_ADMIN" | "WAREHOUSE" | "OPS" | "AGENCY" | "INVENTORY" | "SYSTEM"; // inventory staff move no booking: they are here so a role can never fail to type
 
 export interface Actor { role: ActorRole; userId?: string; houseId?: string | null }
 

@@ -1,6 +1,6 @@
 import Image from "next/image";
-import { getGearImage, type GearItem } from "@/lib/gear-image";
-import type { GearDrawing } from "@/lib/gear-models";
+import type { ResolvedImage } from "@/lib/gear-image";
+import { drawingFor, type GearDrawing } from "@/lib/gear-models";
 import { cn } from "@/lib/utils";
 
 const stroke = { stroke: "var(--ink)", strokeWidth: 1.25, fill: "none", vectorEffect: "non-scaling-stroke" as const };
@@ -19,28 +19,20 @@ export function GearDrawingSvg({ drawing, className }: { drawing: GearDrawing; c
 }
 
 /**
- * The picture for an item at a fixed size on the stage ground, with no frame. A photo the admin uploaded, else the keyed
- * product shot (its real size from the manifest, AVIF and WebP chosen by the browser), else a drawing. Never broken, never empty.
+ * The picture for an item, in a fixed 4:3 frame on the stage ground. The photo (own upload, else the model's approved cover)
+ * is passed in already resolved by the server; its real size comes from what was stored, and it is contained, never cropped
+ * or altered. With no photo there is a drawing of that kind of gear, so the frame is never empty and never broken.
  */
-export function GearImage({ item, width = 96, aspect = 4 / 3, priority = false, sizes, className, large = false }: {
-  item: GearItem; width?: number; aspect?: number; priority?: boolean; sizes?: string; className?: string; large?: boolean;
+export function GearImage({ item, image = null, width = 96, aspect = 4 / 3, priority = false, sizes, className, large = false, framed = false }: {
+  item: { name: string; category: string }; image?: ResolvedImage | null; width?: number; aspect?: number; priority?: boolean; sizes?: string; className?: string; large?: boolean; framed?: boolean;
 }) {
-  const g = getGearImage(item);
   const height = Math.round(width / aspect);
-  const box = cn("relative block shrink-0 bg-stage", className);
+  const box = cn("relative flex shrink-0 items-center justify-center bg-stage", framed && "border border-line", className);
   const style = { width, height };
-  if (g.kind === "drawing") return <span className={cn(box, "flex items-center justify-center")} style={style} data-gear-image="drawing"><GearDrawingSvg drawing={g.drawing} className="size-[62%]" /></span>;
-  if (g.kind === "uploaded") return (
-    <span className={box} style={style} data-gear-image="uploaded">
-      <Image src={g.src} alt={g.alt} fill sizes={sizes ?? `${width * 2}px`} priority={priority} className="object-contain" />
-    </span>
-  );
-  // A keyed cut-out keeps its own proportions: the box is the fixed frame, the image sits inside it.
-  const src = large ? g.src.webp1600 : g.src.webp640;
-  const dims = large ? g.full : g.small;
+  if (!image) return <span className={box} style={style} data-gear-image="drawing"><GearDrawingSvg drawing={drawingFor(item.category, item.name)} className="size-[62%]" /></span>;
   return (
-    <span className={cn(box, "flex items-center justify-center")} style={style} data-gear-image="generated">
-      <Image src={src} alt={g.alt} width={dims.width} height={dims.height} sizes={sizes ?? `${width * 2}px`} priority={priority} className="max-h-full max-w-full object-contain" />
+    <span className={box} style={style} data-gear-image="photo" data-credited={image.attribution ? "1" : undefined}>
+      <Image src={large ? image.src.w1600 : image.src.w640} alt={image.alt} width={image.width} height={image.height} sizes={sizes ?? `${width * 2}px`} priority={priority} className="max-h-full max-w-full object-contain" />
     </span>
   );
 }

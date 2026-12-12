@@ -47,3 +47,6 @@ next-env.d.ts
 
 # performance runs
 /.next-perf/
+
+# locally stored gear pictures (production uses the gear-public bucket)
+/public/gear-public/

@@ -14,7 +14,7 @@ export type SaveState =
   | null;
 
 export async function saveItemAction(_prev: SaveState, formData: FormData): Promise<SaveState> {
-  const user = await requireRole("HOUSE_ADMIN");
+  const user = await requireRole("HOUSE_ADMIN", "INVENTORY");
   const houseId = requireHouseId(user);
   const itemId = formData.get("itemId");
   const parsed = itemFormSchema.safeParse(Object.fromEntries(formData));
@@ -41,7 +41,7 @@ export async function saveItemAction(_prev: SaveState, formData: FormData): Prom
 }
 
 export async function removePhotoAction(itemId: string, path: string): Promise<{ ok: boolean }> {
-  const user = await requireRole("HOUSE_ADMIN");
+  const user = await requireRole("HOUSE_ADMIN", "INVENTORY");
   const houseId = requireHouseId(user);
   const id = z.string().uuid().parse(itemId);
   if (!path.startsWith(`houses/${houseId}/items/${id}/`)) return { ok: false };
@@ -52,7 +52,7 @@ export async function removePhotoAction(itemId: string, path: string): Promise<{
 }
 
 export async function qrLabelAction(itemId: string) {
-  const user = await requireRole("HOUSE_ADMIN");
+  const user = await requireRole("HOUSE_ADMIN", "INVENTORY");
   const houseId = requireHouseId(user);
   const item = await getItem(houseId, z.string().uuid().parse(itemId));
   if (!item) return null;

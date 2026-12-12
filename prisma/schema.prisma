@@ -16,6 +16,7 @@ enum Role {
   WAREHOUSE
   OPS
   AGENCY
+  INVENTORY
 }
 
 enum UserStatus {
@@ -181,6 +182,10 @@ model Item {
   qrCode            String            @unique
   /// The visual family this model belongs to (lib/gear-models.ts). Shared by every unit of the model.
   imageKey          String?
+  /// One key per model ("sony-fx3"), shared by every unit of it. The gallery attaches to this.
+  modelKey          String?
+  /// The shelf bin the unit lives in, shown to warehouse staff ("A3-02").
+  bin               String?
   /// A product photo an admin uploaded to the public gear bucket. Never a condition photo.
   catalogImagePath  String?
   house             RentalHouse       @relation(fields: [houseId], references: [id])
@@ -396,4 +401,41 @@ model OtpChallenge {
 model LiveVersion {
   scope   String @id
   version Int    @default(0)
+}
+
+enum GearImageSource {
+  UPLOAD
+  WIKIMEDIA
+  UNSPLASH
+  PEXELS
+}
+enum GearImageStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+/// A picture of gear. With itemId it is that one unit's own photo; without, it belongs to the model's shared gallery.
+/// Only APPROVED rows are ever shown to customers. Third-party pictures always carry their author, licence and source link.
+model GearImage {
+  id          String          @id @default(uuid()) @db.Uuid
+  modelKey    String
+  itemId      String?         @db.Uuid
+  storagePath String
+  width       Int
+  height      Int
+  source      GearImageSource
+  author      String?
+  licence     String?
+  sourceUrl   String?
+  status      GearImageStatus @default(PENDING_REVIEW)
+  isCover     Boolean         @default(false)
+  sortOrder   Int             @default(0)
+  createdBy   String?         @db.Uuid
+  approvedBy  String?         @db.Uuid
+  createdAt   DateTime        @default(now()) @db.Timestamptz
+  approvedAt  DateTime?       @db.Timestamptz
+
+  @@index([modelKey, status])
+  @@index([itemId])
 }

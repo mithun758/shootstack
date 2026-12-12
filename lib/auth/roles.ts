@@ -6,6 +6,7 @@ export const ROLE_HOME: Record<Role, string> = {
   WAREHOUSE: "/scan",
   OPS: "/kyc-queue",
   AGENCY: "/agency",
+  INVENTORY: "/inventory/images/review",
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -14,4 +15,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   WAREHOUSE: "Warehouse",
   OPS: "Platform ops",
   AGENCY: "Agency",
+  INVENTORY: "Inventory",
 };

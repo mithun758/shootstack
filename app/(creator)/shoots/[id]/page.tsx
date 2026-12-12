@@ -11,6 +11,7 @@ import { bookingEligibility } from "@/lib/domain/eligibility";
 import { itemDepositPaise } from "@/lib/domain/deposit";
 import { addDays } from "@/lib/domain/time";
 import { z } from "zod";
+import { resolveGear } from "@/lib/db/gear-images";
 import { ShootFlow, type FlowAddable, type FlowBooking } from "@/components/creator/shoot-flow";
 
 export const metadata = { title: "Shoot · ShootStack" };
@@ -27,13 +28,14 @@ export default async function ShootPage({ params, searchParams }: { params: Prom
   let flowBooking: FlowBooking | null = null;
   let addable: FlowAddable[] = [];
   let unavailable: string[] = [];
+  const imgs = booking ? await resolveGear(booking.items.map((l) => ({ id: l.itemId, name: l.item.name, category: l.item.category, modelKey: l.item.modelKey }))) : {};
   if (booking) {
     const dep = (i: (typeof booking.items)[number]["item"]) => itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise);
     flowBooking = {
       id: booking.id, code: booking.code, status: booking.status, houseName: booking.house.name, pickupLocation: booking.house.pickupLocation,
       pickupAt: booking.pickupAt?.toISOString() ?? null, returnAt: booking.returnAt?.toISOString() ?? null,
       fundingMode: booking.fundingMode, quotePaise: booking.quotePaise, rejectionReason: booking.rejectionReason,
-      lines: booking.items.map((l) => ({ id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus, imageKey: l.item.imageKey, catalogImagePath: l.item.catalogImagePath, components: l.item.components, itemStatus: l.item.status })),
+      lines: booking.items.map((l) => ({ id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus, image: imgs[l.itemId]?.cover ?? null, components: l.item.components, itemStatus: l.item.status })),
     };
     if (["APPROVED", "FUNDED"].includes(booking.status)) {
       const f = await getFundingState(user.id, booking.id);
@@ -67,7 +69,8 @@ export default async function ShootPage({ params, searchParams }: { params: Prom
     }
     if (booking.status === "DRAFT") {
       const items = await listAddableItems(booking.houseId, booking.items.map((l) => l.itemId));
-      addable = items.map((i) => ({ id: i.id, name: i.name, category: i.category, serial: i.serial, dayRatePaise: i.dayRateInrPaise, depositPaise: dep(i), imageKey: i.imageKey, catalogImagePath: i.catalogImagePath, components: i.components }));
+      const addImgs = await resolveGear(items.map((i) => ({ id: i.id, name: i.name, category: i.category, modelKey: i.modelKey })));
+      addable = items.map((i) => ({ id: i.id, name: i.name, category: i.category, serial: i.serial, dayRatePaise: i.dayRateInrPaise, depositPaise: dep(i), image: addImgs[i.id]?.cover ?? null, components: i.components }));
       const now = new Date();
       unavailable = await unavailableDays([...booking.items.map((l) => l.itemId)], now, addDays(now, 120));
     }

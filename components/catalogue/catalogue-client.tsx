@@ -18,7 +18,7 @@ import type { ItemDTO, PhotoUrls } from "./types";
 const deposit = (i: ItemDTO) => itemDepositPaise({ type: i.depositType, amount: i.depositAmount }, i.valuePaise);
 const TINT: Record<string, string> = { CAMERA: "var(--sky)", LENS: "var(--primary)", LIGHTING: "var(--amber)", GIMBAL: "var(--mint)", AUDIO: "var(--coral)" };
 
-export function CatalogueClient({ items, photoUrls }: { items: ItemDTO[]; photoUrls: PhotoUrls }) {
+export function CatalogueClient({ items, photoUrls, canCheckLicence = true }: { items: ItemDTO[]; photoUrls: PhotoUrls; canCheckLicence?: boolean }) {
   const [view, setView] = React.useState<"grid" | "table">("grid");
   const [q, setQ] = React.useState("");
   const [cat, setCat] = React.useState<string | null>(null);
@@ -36,7 +36,7 @@ export function CatalogueClient({ items, photoUrls }: { items: ItemDTO[]; photoU
   const filtered = items.filter((i) => (!cat || i.category === cat) && (`${i.name} ${i.serial}`.toLowerCase().includes(q.trim().toLowerCase())));
   const open = (itemId: string | null) => setDrawer((d) => ({ open: true, itemId, session: d.session + 1 }));
   const editing = drawer.itemId ? items.find((i) => i.id === drawer.itemId) ?? null : null;
-  const thumb = (i: ItemDTO) => (i.photos[0] ? photoUrls[i.photos[0]] ?? null : null);
+  const thumb = (i: ItemDTO) => (i.images.find((x) => x.status === "APPROVED" && x.isCover) ?? i.images.find((x) => x.status === "APPROVED"))?.src ?? (i.photos[0] ? photoUrls[i.photos[0]] ?? null : null);
 
   return (
     <>
@@ -96,7 +96,7 @@ export function CatalogueClient({ items, photoUrls }: { items: ItemDTO[]; photoU
       )}
 
       <ItemDrawer key={drawer.session} open={drawer.open} onOpenChange={(o) => setDrawer((d) => ({ ...d, open: o }))}
-        item={editing} photoUrls={photoUrls} onCreated={(id) => setDrawer((d) => ({ ...d, itemId: id }))} onOpenQr={(i) => setQrItem(i)} />
+        item={editing} photoUrls={photoUrls} onCreated={(id) => setDrawer((d) => ({ ...d, itemId: id }))} onOpenQr={(i) => setQrItem(i)} canCheckLicence={canCheckLicence} />
       <QrLabelModal item={qrItem} onClose={() => setQrItem(null)} />
     </>
   );

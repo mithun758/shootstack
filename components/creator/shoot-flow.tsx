@@ -12,6 +12,7 @@ import { Figure } from "@/components/ui/figure";
 import { Odometer } from "@/components/ui/odometer";
 import { StatusLabel } from "@/components/ui/status-pill";
 import { GearImage } from "@/components/ui/gear-image";
+import type { ResolvedImage } from "@/lib/gear-image";
 import { Drawer } from "@/components/ui/overlays";
 import type { ItemInfo, LineHandling } from "@/lib/db/gear-info";
 import { Screen } from "@/components/shell/screen";
@@ -34,7 +35,7 @@ import { RentalPanel, type RentalDTO } from "./rental-panel";
 import { OrderTracker } from "./order-tracker";
 import { ReadingView } from "./reading-view";
 
-export interface FlowLine { id: string; itemId: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; lineStatus: string; imageKey: string | null; catalogImagePath: string | null; components: string[]; itemStatus?: string; handling?: LineHandling | null }
+export interface FlowLine { id: string; itemId: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; lineStatus: string; image: ResolvedImage | null; components: string[]; itemStatus?: string; handling?: LineHandling | null }
 export interface FlowBooking {
   id: string; code: string; status: string; houseName: string; pickupLocation: string;
   pickupAt: string | null; returnAt: string | null; fundingMode: string | null; quotePaise: number | null; rejectionReason: string | null; lines: FlowLine[];
@@ -42,7 +43,7 @@ export interface FlowBooking {
   rental?: RentalDTO;
   tracker?: { events: { step: number; at: string }[]; rentalPaise: number; deposit: { heldPaise: number; status: string } | { expectedPaise: number } };
 }
-export interface FlowAddable { id: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; imageKey: string | null; catalogImagePath: string | null; components: string[] }
+export interface FlowAddable { id: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; image: ResolvedImage | null; components: string[] }
 type Pick = FlowAddable & { unavailable?: boolean };
 
 const ORDER = ["CAMERA", "LENS", "LIGHTING", "GIMBAL", "AUDIO"];
@@ -108,7 +109,7 @@ function Builder({ booking, typeLabel, addable, unavailableDays, canBook, stage,
   const router = useRouter();
   const pool: Pick[] = React.useMemo(() => {
     const m = new Map<string, Pick>();
-    for (const l of booking.lines) m.set(l.itemId, { id: l.itemId, name: l.name, category: l.category, serial: l.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, imageKey: l.imageKey, catalogImagePath: l.catalogImagePath, components: l.components, unavailable: !!l.itemStatus && l.itemStatus !== "AVAILABLE" });
+    for (const l of booking.lines) m.set(l.itemId, { id: l.itemId, name: l.name, category: l.category, serial: l.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, image: l.image, components: l.components, unavailable: !!l.itemStatus && l.itemStatus !== "AVAILABLE" });
     for (const a of addable) if (!m.has(a.id)) m.set(a.id, a);
     return [...m.values()];
   }, [booking.lines, addable]);
@@ -182,7 +183,7 @@ function Builder({ booking, typeLabel, addable, unavailableDays, canBook, stage,
                 <motion.li key={i.id} layout="position" initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: duration.slow, ease: EASE }} className="border-b border-line">
                   <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-4 sm:grid-cols-[96px_minmax(0,1fr)_auto_auto]">
                     <button type="button" aria-label={`Details for ${i.name}`} onClick={() => setOpen(i.id)} onMouseEnter={(e) => preview.show(i.id, e)} onMouseMove={preview.move} onMouseLeave={preview.hide} className="block">
-                      <GearImage item={i} width={96} />
+                      <GearImage item={i} image={i.image} width={96} />
                     </button>
                     <div className="min-w-0">
                       <button type="button" onClick={() => setOpen(i.id)} className="link-draw block max-w-full truncate text-left text-[17px] font-medium">{i.name}</button>
@@ -219,7 +220,7 @@ function Builder({ booking, typeLabel, addable, unavailableDays, canBook, stage,
                 <ul className="mt-3 border-t border-line">
                   {pool.filter((a) => !selected.includes(a.id)).map((a) => (
                     <li key={a.id} className="grid grid-cols-[64px_minmax(0,1fr)_auto_auto] items-center gap-x-4 border-b border-line py-3">
-                      <button type="button" aria-label={`Details for ${a.name}`} onClick={() => setOpen(a.id)}><GearImage item={a} width={64} /></button><button type="button" onClick={() => setOpen(a.id)} className="link-draw min-w-0 truncate text-left">{a.name}</button>
+                      <button type="button" aria-label={`Details for ${a.name}`} onClick={() => setOpen(a.id)}><GearImage item={a} image={a.image} width={64} /></button><button type="button" onClick={() => setOpen(a.id)} className="link-draw min-w-0 truncate text-left">{a.name}</button>
                       <span className="mono tnum hidden text-fg-muted sm:block">{formatInr(a.dayRatePaise)} / day</span>
                       <TextButton aria-label={`Add ${a.name}`} onClick={() => change([...selected, a.id].sort((x, y) => { const px = pool.find((p) => p.id === x)!, py = pool.find((p) => p.id === y)!; return RANK(px.category) - RANK(py.category) || px.name.localeCompare(py.name); }))}>Add</TextButton>
                     </li>
@@ -412,7 +413,7 @@ function useCursorPreview() {
       const item = target ? pool.find((p) => p.id === target.id) : null;
       if (!item) return null;
       const left = Math.min(pos.x + 28, (typeof window !== "undefined" ? window.innerWidth : 1440) - 340);
-      return <div aria-hidden data-preview className="pointer-events-none fixed z-50 border border-ink bg-stage" style={{ left, top: Math.max(8, pos.y - 120), width: 320 }}><GearImage item={item} width={320} large priority /></div>;
+      return <div aria-hidden data-preview className="pointer-events-none fixed z-50 border border-ink bg-stage" style={{ left, top: Math.max(8, pos.y - 120), width: 320 }}><GearImage item={item} image={item.image} width={320} large priority /></div>;
     },
   };
 }
@@ -423,7 +424,7 @@ function ItemDrawer({ item, info, inKit, onClose, onAdd }: { item: Pick | null; 
     <Drawer open={open} onOpenChange={(o) => !o && onClose()} title={item?.name ?? "Item"} description={item ? `${catLabel(item.category)} · ${item.serial}` : undefined}>
       {item && (
         <div className="space-y-8">
-          <GearImage item={item} width={400} aspect={4 / 3} large className="w-full" />
+          <GearImage item={item} image={item.image} width={400} aspect={4 / 3} large className="w-full" />
           <dl className="border-t border-line">
             <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 border-b border-line py-3"><dt className="mono text-fg-muted">Day rate</dt><dd className="mono tnum text-right">{formatInr(item.dayRatePaise)}</dd></div>
             <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 border-b border-line py-3"><dt className="mono text-fg-muted">Deposit</dt><dd className="mono tnum text-right">{formatInr(item.depositPaise)}</dd></div>
@@ -452,7 +453,7 @@ function ImageStrip({ lines }: { lines: (FlowLine & { muted?: boolean })[] }) {
       <ul className="flex gap-6 overflow-x-auto border-t border-line pt-5 pb-2">
         {sorted.map((l) => (
           <li key={l.id} data-line={l.itemId} className={cn("w-[132px] shrink-0", l.muted && "text-fg-muted")}>
-            <GearImage item={l} width={132} />
+            <GearImage item={l} image={l.image} width={132} />
             <p className="mt-2 truncate text-sm">{l.name}</p>
             <p className={cn("mono mt-1 flex items-center gap-1.5", l.handling === "DAMAGE" ? "text-accent" : l.handling === "OK" ? "text-ink" : "text-fg-muted")} data-handling={l.handling ?? undefined}>
               {l.handling ? <><span aria-hidden className={cn("inline-block size-[7px] shrink-0 rounded-pill border", l.handling === "DAMAGE" ? "border-accent bg-accent" : l.handling === "OK" ? "border-ink bg-ink" : "border-fg-muted")} />{l.handling}</> : "\u00a0"}

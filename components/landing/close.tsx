@@ -18,7 +18,7 @@ export function Close() {
           </div>
         </div>
         <div className="mono mt-24 flex flex-wrap items-center gap-x-8 gap-y-2 border-t border-line py-4 text-fg-muted">
-          <span>© 2026 ShootStack</span><span>Bengaluru · Pilot 01</span><span>Figures marked demo data are seeded</span>
+          <span>© 2026 ShootStack</span><span>Bengaluru · Pilot 01</span><span>Figures marked demo data are seeded</span><a href="/credits" className="link-draw">Picture credits</a>
           <span className="ml-auto tnum">BLR 12.97°N 77.59°E</span>
         </div>
       </div>

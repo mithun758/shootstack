@@ -106,7 +106,7 @@ export async function cleanup() {
 export const TEST_CODE = "123456";
 
 /** Who `signInAs` means, found in the database, so the test signs in as a real account by its real number. */
-export async function phoneFor(role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE", opts: { name?: string; nth?: number } = {}): Promise<string> {
+export async function phoneFor(role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE" | "INVENTORY", opts: { name?: string; nth?: number } = {}): Promise<string> {
   if (role === "CREATOR" && opts.name) {
     const p = await db.creatorProfile.findFirst({ where: { name: { contains: opts.name } }, include: { user: true } });
     if (!p) throw new Error(`no creator called ${opts.name}`);
@@ -128,7 +128,7 @@ export async function signInWithPhone(page: Page, e164: string, next?: string) {
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30_000 });
 }
 
-export async function signInAs(page: Page, role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE", opts: { name?: string; nth?: number } = {}) {
+export async function signInAs(page: Page, role: "CREATOR" | "HOUSE_ADMIN" | "OPS" | "WAREHOUSE" | "INVENTORY", opts: { name?: string; nth?: number } = {}) {
   await signInWithPhone(page, await phoneFor(role, opts));
 }
 

@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "./client";
 import type { ItemInput } from "@/lib/validation/item";
 import { imageKeyFor } from "@/lib/gear-models";
+import { modelKeyFor } from "@/lib/gear-catalogue";
 
 export class CatalogueError extends Error {
   constructor(message: string, public field?: string) { super(message); this.name = "CatalogueError"; }
@@ -37,7 +38,8 @@ function mapKnown(e: unknown): never {
 
 export async function createItem(houseId: string, input: ItemInput) {
   try {
-    return await db.item.create({ data: { ...data(input), houseId, photos: [], qrCode: newQrCode() } });
+    const slug = input.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+    return await db.item.create({ data: { ...data(input), modelKey: modelKeyFor(input.name) ?? (slug || null), houseId, photos: [], qrCode: newQrCode() } });
   } catch (e) { return mapKnown(e); }
 }
 

@@ -13,8 +13,9 @@ import { IST } from "@/lib/domain/time";
 import { formatInr } from "@/lib/domain/money";
 import { rentalBarState, type RentalBarState } from "@/lib/domain/tracker";
 import { cn } from "@/lib/utils";
+import type { ResolvedImage } from "@/lib/gear-image";
 
-export interface StripLine { itemId: string; name: string; category: string; imageKey: string | null; catalogImagePath: string | null }
+export interface StripLine { itemId: string; name: string; category: string; image: ResolvedImage | null }
 
 /** "DUE BACK IN 1D 4H" while there is time, "DUE IN 3H 20M" on the last day. Pure, so it is easy to test. */
 export function dueIn(returnAt: Date, now: Date): string {
@@ -56,7 +57,7 @@ export function RentalStrip({ bookingId, title, returnAt, depositPaise, href, la
       <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 md:px-8">
         <Link href={href} className="flex min-h-14 min-w-0 flex-1 items-center gap-5 transition-colors duration-[var(--t-fast)] hover:text-accent">
           <span className={cn("mono flex shrink-0 items-center gap-2", state === "ontime" ? "text-ink" : "text-accent")}><Dot kind={state === "ontime" ? "done" : "active"} />{label}</span>
-          <span className="hidden shrink-0 items-center gap-2 sm:flex" aria-hidden>{lines.slice(0, 5).map((l) => <GearImage key={l.itemId} item={l} width={48} />)}</span>
+          <span className="hidden shrink-0 items-center gap-2 sm:flex" aria-hidden>{lines.slice(0, 5).map((l) => <GearImage key={l.itemId} item={l} image={l.image} width={48} />)}</span>
           <span className="min-w-0 text-left">
             <span className="block truncate text-sm font-medium">{title}</span>
             <span className="mono tnum block text-fg-muted">
