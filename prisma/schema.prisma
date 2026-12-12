@@ -158,6 +158,7 @@ model RentalHouse {
   name             String
   address          String
   pickupLocation   String
+  city             String    @default("Bengaluru")
   bufferHours      Int       @default(4)
   lateFeePerDayPct Int       @default(50)
   lateGraceMinutes Int       @default(60)
@@ -208,6 +209,9 @@ model Brief {
   filePath  String?
   shootType String
   notes     String?
+  /// What the customer typed into the requirements form, and what we resolved from it, the brief and defaults (each value with its origin).
+  entered   Json?
+  resolved  Json?
   status    BriefStatus    @default(SUBMITTED)
   createdAt DateTime       @default(now()) @db.Timestamptz
   creator   CreatorProfile @relation(fields: [creatorId], references: [userId])
@@ -250,6 +254,10 @@ model BookingItem {
   dayRatePaise Int
   depositPaise Int
   lineStatus   LineStatus @default(REQUESTED)
+  /// Asked for by the customer: never swapped automatically.
+  must         Boolean    @default(false)
+  /// A suggestion from a brief added after the kit was started; the customer accepts or dismisses it.
+  suggested    Boolean    @default(false)
   booking      Booking    @relation(fields: [bookingId], references: [id])
   item         Item       @relation(fields: [itemId], references: [id])
   handovers    Handover[]

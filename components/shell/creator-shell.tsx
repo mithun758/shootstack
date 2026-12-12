@@ -9,7 +9,7 @@ export function CreatorShell({ banner, footer, children }: { banner?: React.Reac
   return (
     <div className="min-h-dvh bg-canvas text-ink">
       <LiveRefresh />
-      <Nav home="/shoots" mobileLinks links={[{ href: "/shoots", label: "Shoots" }, { href: "/wallet", label: "Deposits" }]}
+      <Nav home="/shoots" mobileLinks links={[{ href: "/shoots", label: "Shoots" }, { href: "/gear", label: "Gear" }, { href: "/wallet", label: "Deposits" }]}
         cta={<PillLink variant="primary" href="/brief" className="hidden sm:inline-flex">Start a shoot</PillLink>}
         right={<><NotificationBell /><form action={signOut}><button className="link-draw mono min-h-11 whitespace-nowrap px-1 text-ink-2">Sign out</button></form></>} />
       <div className="pt-16">

@@ -122,7 +122,7 @@ test("brief to approved order: brief, kit, edit cart, dates and funding, house a
   await page.getByRole("link", { name: "Start a shoot" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Drop the brief." })).toBeVisible();
   await page.getByRole("button", { name: "Read the brief" }).click();
-  await expect(page.getByText("Drop a PDF, paste the brief, or choose a demo brief to start.")).toBeVisible();
+  await expect(page.getByText("Drop a PDF, paste the brief, fill in the details, or choose a demo brief to start.")).toBeVisible();
   for (const [n, w, h] of sizes) { await page.setViewportSize({ width: w, height: h }); await shot(page, `new-shoot-${n}`); await noOverflow(page, `new shoot ${n}`); }
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await seriousAxe(page)).toEqual([]);

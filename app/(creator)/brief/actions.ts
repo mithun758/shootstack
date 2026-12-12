@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
-import { createBriefWithKit } from "@/lib/db/bookings";
+import { createBriefFromRequirements } from "@/lib/db/requirements-kit";
+import { hasAnyEntered, parseEntered } from "@/lib/validation/requirements";
 import { storeDocument } from "@/lib/db/creators";
 import { BUCKETS } from "@/lib/services/storage";
 import { BRIEF_TEXT_MAX, textOfBrief } from "@/lib/services/brief-text";
@@ -23,6 +24,10 @@ export async function createBriefAction(_prev: BriefState, formData: FormData): 
   const parsed = input.safeParse({ text: formData.get("text") ?? undefined, shootType: formData.get("shootType") || undefined });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check your brief and try again." };
 
+  const ent = parseEntered(formData);
+  if (!ent.ok) return { ok: false, message: ent.message };
+  const entered = { ...ent.entered, shootType: ent.entered.shootType ?? parsed.data.shootType ?? null };
+
   let text = parsed.data.text;
   const demo = DEMO_BRIEFS.find((d) => d.id === formData.get("demo"));
   if (demo && !text) text = demo.text;
@@ -39,13 +44,13 @@ export async function createBriefAction(_prev: BriefState, formData: FormData): 
     filePath = stored.path;
     text = [text, read.text].filter(Boolean).join("\n\n").slice(0, BRIEF_TEXT_MAX);
   }
-  if (text.length < 20) return { ok: false, message: "Drop a PDF, paste the brief, or choose a demo brief to start." };
+  if (text.length < 20 && !hasAnyEntered(entered)) return { ok: false, message: "Drop a PDF, paste the brief, fill in the details, or choose a demo brief to start." };
 
   const extracted = extractBrief(text);
-  const shootType = parsed.data.shootType ?? extracted.shootType;
-  if (!shootType) return { ok: false, needsType: true, message: "We could not tell what you are shooting. Choose a shoot type and we will build the kit." };
+  const shootType = entered.shootType ?? extracted.shootType;
+  if (!shootType && !(entered.items && entered.items.length)) return { ok: false, needsType: true, message: "We could not tell what you are shooting. Choose a shoot type, or say what gear you need, and we will build the kit." };
 
-  const r = await createBriefWithKit(user, { shootType, notes: text.slice(0, BRIEF_TEXT_MAX), filePath, extracted });
+  const r = await createBriefFromRequirements(user, { text: text.slice(0, BRIEF_TEXT_MAX), filePath, entered, extracted });
   if (!r.ok) return { ok: false, message: r.message };
   redirect(`/shoots/${r.briefId}?reading=1`);
 }

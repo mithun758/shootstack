@@ -12,6 +12,7 @@ import { itemDepositPaise } from "@/lib/domain/deposit";
 import { addDays } from "@/lib/domain/time";
 import { z } from "zod";
 import { resolveGear } from "@/lib/db/gear-images";
+import { lineAvailability, requirementsView } from "@/lib/db/requirements-view";
 import { ShootFlow, type FlowAddable, type FlowBooking } from "@/components/creator/shoot-flow";
 
 export const metadata = { title: "Shoot · ShootStack" };
@@ -29,13 +30,14 @@ export default async function ShootPage({ params, searchParams }: { params: Prom
   let addable: FlowAddable[] = [];
   let unavailable: string[] = [];
   const imgs = booking ? await resolveGear(booking.items.map((l) => ({ id: l.itemId, name: l.item.name, category: l.item.category, modelKey: l.item.modelKey }))) : {};
+  const avail = booking ? await lineAvailability({ houseId: booking.houseId, bufferHours: booking.house.bufferHours, pickupAt: booking.pickupAt, returnAt: booking.returnAt, lines: booking.items.map((l) => ({ itemId: l.itemId, category: l.item.category })) }) : {};
   if (booking) {
     const dep = (i: (typeof booking.items)[number]["item"]) => itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise);
     flowBooking = {
       id: booking.id, code: booking.code, status: booking.status, houseName: booking.house.name, pickupLocation: booking.house.pickupLocation,
       pickupAt: booking.pickupAt?.toISOString() ?? null, returnAt: booking.returnAt?.toISOString() ?? null,
       fundingMode: booking.fundingMode, quotePaise: booking.quotePaise, rejectionReason: booking.rejectionReason,
-      lines: booking.items.map((l) => ({ id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus, image: imgs[l.itemId]?.cover ?? null, components: l.item.components, itemStatus: l.item.status })),
+      lines: booking.items.map((l) => ({ must: l.must, suggested: l.suggested, clash: avail[l.itemId] ?? null, id: l.id, itemId: l.itemId, name: l.item.name, category: l.item.category, serial: l.item.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, lineStatus: l.lineStatus, image: imgs[l.itemId]?.cover ?? null, components: l.item.components, itemStatus: l.item.status })),
     };
     if (["APPROVED", "FUNDED"].includes(booking.status)) {
       const f = await getFundingState(user.id, booking.id);
@@ -80,7 +82,7 @@ export default async function ShootPage({ params, searchParams }: { params: Prom
   if (flowBooking) flowBooking.lines = flowBooking.lines.map((l) => ({ ...l, handling: handling[l.id] ?? null }));
   return (
     <ShootFlow
-      info={knowledge}
+      info={knowledge} requirements={await requirementsView(brief, booking?.status === "DRAFT")}
       brief={{ id: brief.id, shootType: brief.shootType, notes: brief.notes, hasFile: !!brief.filePath }}
       booking={flowBooking} addable={addable} unavailableDays={unavailable}
       canBook={bookingEligibility(user.creator?.kycStatus).ok} showReading={reading === "1"}

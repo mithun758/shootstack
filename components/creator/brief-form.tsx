@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
-import { DropZone, Textarea } from "@/components/ui/inputs";
+import { DropZone, Input, Select, Textarea } from "@/components/ui/inputs";
+import { requirementsFields } from "./requirements-fields";
 import { HairList } from "@/components/ui/hair";
 import { cn } from "@/lib/utils";
 import { SHOOT_TYPES, SHOOT_TYPE_LABEL } from "@/lib/validation/creator";
@@ -32,6 +33,11 @@ export function BriefForm({ demos }: { demos: DemoBrief[] }) {
       <div className="space-y-8">
         <DropZone label={file ? file.name : "Drop a PDF here."} hint={file ? "Ready to read · choose another to replace it" : "PDF · up to 5 MB"} accept="application/pdf" onFiles={(f) => f[0] && setFile(f[0])} state={pending && !picked ? "loading" : "idle"} />
         <Textarea name="text" label="Or paste the words of it" rows={6} placeholder="Shoot type, days, location, light, what you have to deliver…" hint="We read it for the shoot type, days, location, light and deliverables." />
+
+        <fieldset className="space-y-5 border-t border-line pt-6" data-requirements-form>
+          <legend className="mono mb-1 pr-3 text-fg-muted">Or tell us the details · anything you leave blank we assume, and say so</legend>
+          {requirementsFields({ Input, Select })}
+        </fieldset>
 
         {state && !state.ok && (
           <div role="alert" className="space-y-4">

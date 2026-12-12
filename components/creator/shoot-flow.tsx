@@ -27,15 +27,18 @@ import { CATEGORY_LABEL } from "@/lib/validation/item";
 import { SHOOT_TYPE_LABEL } from "@/lib/validation/creator";
 import { cn } from "@/lib/utils";
 import { EASE, duration } from "@/components/motion/presets";
-import { requestBookingAction, updateKitAction } from "@/app/(creator)/shoots/[id]/actions";
+import { addBriefAction, decideSuggestionAction, requestBookingAction, updateKitAction } from "@/app/(creator)/shoots/[id]/actions";
 import { rebuildKitAction, resubmitIdAction } from "@/app/(creator)/shoots/[id]/kyc-actions";
-import { FileField } from "@/components/ui/inputs";
+import { FileField, Textarea } from "@/components/ui/inputs";
 import { FundingPanel, type FundingDTO } from "./funding-panel";
 import { RentalPanel, type RentalDTO } from "./rental-panel";
 import { OrderTracker } from "./order-tracker";
 import { ReadingView } from "./reading-view";
+import { RequirementRows } from "./requirement-rows";
+import type { RequirementsView } from "@/lib/db/requirements-view";
 
-export interface FlowLine { id: string; itemId: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; lineStatus: string; image: ResolvedImage | null; components: string[]; itemStatus?: string; handling?: LineHandling | null }
+export interface LineClash { nextFree: string | null; alternatives: { id: string; name: string }[] }
+export interface FlowLine { must?: boolean; suggested?: boolean; clash?: LineClash | null; id: string; itemId: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; lineStatus: string; image: ResolvedImage | null; components: string[]; itemStatus?: string; handling?: LineHandling | null }
 export interface FlowBooking {
   id: string; code: string; status: string; houseName: string; pickupLocation: string;
   pickupAt: string | null; returnAt: string | null; fundingMode: string | null; quotePaise: number | null; rejectionReason: string | null; lines: FlowLine[];
@@ -44,7 +47,7 @@ export interface FlowBooking {
   tracker?: { events: { step: number; at: string }[]; rentalPaise: number; deposit: { heldPaise: number; status: string } | { expectedPaise: number } };
 }
 export interface FlowAddable { id: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; image: ResolvedImage | null; components: string[] }
-type Pick = FlowAddable & { unavailable?: boolean };
+type Pick = FlowAddable & { unavailable?: boolean; must?: boolean; suggested?: boolean; clash?: LineClash | null };
 
 const ORDER = ["CAMERA", "LENS", "LIGHTING", "GIMBAL", "AUDIO"];
 const RANK = (c: string) => (ORDER.includes(c) ? ORDER.indexOf(c) : ORDER.length);
@@ -54,7 +57,8 @@ const LIVE = ["PENDING_APPROVAL", "APPROVED", "FUNDED", "PICKED_UP", "RETURNED_P
 /** What the renter is looking at, from the brief to the settled deposit. One route, driven by where the order stands. */
 export interface KycView { status: string; submittedAt: string; reason: string | null }
 
-export function ShootFlow({ brief, booking, addable, unavailableDays, canBook, showReading, info, kyc }: {
+export function ShootFlow({ brief, booking, addable, unavailableDays, canBook, showReading, info, kyc, requirements = null }: {
+  requirements?: RequirementsView | null;
   info: Record<string, ItemInfo>; kyc: KycView;
   brief: { id: string; shootType: string; notes: string | null; hasFile: boolean };
   booking: FlowBooking | null; addable: FlowAddable[]; unavailableDays: string[]; canBook: boolean; showReading?: boolean;
@@ -80,12 +84,15 @@ export function ShootFlow({ brief, booking, addable, unavailableDays, canBook, s
       return (
         <>{back}
           <Screen eyebrow={`${typeLabel} shoot`} code={booking.code} step={2} total={7} title="Reading." titleLines={["Reading", "the brief."]} lede="Each field appears as we find it. Anything the brief does not say stays blank, and we never guess.">
+            {requirements && <div className="mb-12"><p className="mono mb-3 text-fg-muted">WHAT WE BUILD FROM</p><RequirementRows {...requirements} /></div>}
             <ReadingView text={text} extracted={extractBrief(text)} typeLabel={typeLabel} onContinue={() => { setStage("kit"); window.history.replaceState(null, "", window.location.pathname); window.scrollTo({ top: 0 }); }} />
           </Screen>
         </>
       );
     }
-    return <>{back}<Builder booking={booking} typeLabel={typeLabel} addable={addable} unavailableDays={unavailableDays} canBook={canBook} stage={stage} setStage={setStage} info={info} kyc={kyc} /></>;
+    // The kit is edited in local state; when the server builds it again (a requirement changed, a brief was added) start from its new lines.
+    const serverKey = `${requirements ? JSON.stringify([requirements.summary, requirements.values, requirements.overCapPaise]) : ""}|${booking.lines.filter((l) => l.suggested).map((l) => l.itemId).join()}`;
+    return <>{back}<Builder key={serverKey} booking={booking} typeLabel={typeLabel} addable={addable} unavailableDays={unavailableDays} canBook={canBook} stage={stage} setStage={setStage} info={info} kyc={kyc} requirements={requirements} briefIsEmpty={brief.shootType === "custom" && !brief.notes} /></>;
   }
   return <>{back}<Placed booking={booking} typeLabel={typeLabel} /></>;
 }
@@ -105,11 +112,29 @@ function WaitingForKit({ typeLabel, notes, hasFile }: { typeLabel: string; notes
 
 // ───────────────────────── Kit, dates and checkout ─────────────────────────
 
-function Builder({ booking, typeLabel, addable, unavailableDays, canBook, stage, setStage, info, kyc }: { info: Record<string, ItemInfo>; kyc: KycView; booking: FlowBooking; typeLabel: string; addable: FlowAddable[]; unavailableDays: string[]; canBook: boolean; stage: "kit" | "dates" | "reading"; setStage: (s: "reading" | "kit" | "dates") => void }) {
+function BriefAdder({ bookingId }: { bookingId: string }) {
+  const router = useRouter();
+  const [open, setOpen] = React.useState(false), [text, setText] = React.useState(""), [busy, setBusy] = React.useState(false);
+  async function go(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true);
+    const r = await addBriefAction(bookingId, text).catch(() => ({ ok: false as const, message: "We could not read that. Try again." }));
+    setBusy(false);
+    if (!r.ok) return toast.error(r.message);
+    toast.success(r.added ? `${r.added} suggested ${r.added === 1 ? "item" : "items"} added below` : "Nothing new to suggest"); setOpen(false); setText(""); router.refresh();
+  }
+  return (
+    <div className="mb-8" data-brief-adder>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="link-draw mono text-ink">{open ? "CLOSE" : "+ ADD A BRIEF · WE'LL SUGGEST WHAT'S MISSING"}</button>
+      {open && <form onSubmit={go} className="mt-4 max-w-[40rem] space-y-3"><Textarea label="Paste the brief" rows={5} value={text} onChange={(e) => setText(e.target.value)} /><Button type="submit" variant="primary" loading={busy}>Suggest items</Button></form>}
+    </div>
+  );
+}
+
+function Builder({ briefIsEmpty = false, requirements = null, booking, typeLabel, addable, unavailableDays, canBook, stage, setStage, info, kyc }: { briefIsEmpty?: boolean; requirements?: RequirementsView | null; info: Record<string, ItemInfo>; kyc: KycView; booking: FlowBooking; typeLabel: string; addable: FlowAddable[]; unavailableDays: string[]; canBook: boolean; stage: "kit" | "dates" | "reading"; setStage: (s: "reading" | "kit" | "dates") => void }) {
   const router = useRouter();
   const pool: Pick[] = React.useMemo(() => {
     const m = new Map<string, Pick>();
-    for (const l of booking.lines) m.set(l.itemId, { id: l.itemId, name: l.name, category: l.category, serial: l.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, image: l.image, components: l.components, unavailable: !!l.itemStatus && l.itemStatus !== "AVAILABLE" });
+    for (const l of booking.lines) m.set(l.itemId, { id: l.itemId, name: l.name, category: l.category, serial: l.serial, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, must: l.must, suggested: l.suggested, clash: l.clash, image: l.image, components: l.components, unavailable: !!l.itemStatus && l.itemStatus !== "AVAILABLE" });
     for (const a of addable) if (!m.has(a.id)) m.set(a.id, a);
     return [...m.values()];
   }, [booking.lines, addable]);
@@ -163,11 +188,20 @@ function Builder({ booking, typeLabel, addable, unavailableDays, canBook, stage,
     window.scrollTo({ top: 0 });
   }
 
+  async function decideSug(itemId: string, accept: boolean) {
+    const r = await decideSuggestionAction(booking.id, itemId, accept).catch(() => ({ ok: false as const, message: "We could not save that." }));
+    if (!r.ok) return toast.error(r.message);
+    router.refresh();
+  }
   const kitStage = stage === "kit";
+  const dayLabel = (k: string) => `${Number(k.slice(8, 10))} ${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][Number(k.slice(5, 7)) - 1]}`;
   return (
     <Screen eyebrow={`${typeLabel} shoot · ${booking.houseName}`} code={booking.code} step={kitStage ? 3 : 4} total={7}
       title={kitStage ? "Your kit." : "Pick the days."} titleLines={kitStage ? ["Your", "kit."] : ["Pick the", "days."]}
       lede={kitStage ? `Built from your brief. Swap anything, and the total follows. Pickup is from ${booking.pickupLocation}.` : "Pickup and return are at 10:00 am. Struck-through days are already taken for something in your kit."}>
+      {kitStage && requirements && <RequirementRows {...requirements} />}
+      {kitStage && booking.status === "DRAFT" && briefIsEmpty && <BriefAdder bookingId={booking.id} />}
+      {kitStage && requirements && requirements.pickupNote && <p className="mono -mt-6 mb-8 text-fg-muted" data-pickup-note>{requirements.pickupNote.toUpperCase()}</p>}
       <div className="mb-10 flex flex-wrap items-end gap-x-14 gap-y-6" aria-live="polite">
         {kitStage || days === null
           ? <><Figure paise={perDay} unit={`INR · PER DAY · ${chosen.length} ${chosen.length === 1 ? "ITEM" : "ITEMS"}`} /><Figure paise={sum.depositPaise} unit="INR · DEPOSIT, HELD" className="text-[clamp(32px,4vw,56px)] text-fg-muted" /></>
@@ -187,15 +221,17 @@ function Builder({ booking, typeLabel, addable, unavailableDays, canBook, stage,
                     </button>
                     <div className="min-w-0">
                       <button type="button" onClick={() => setOpen(i.id)} className="link-draw block max-w-full truncate text-left text-[17px] font-medium">{i.name}</button>
-                      <p className="mono mt-0.5 text-fg-muted">{catLabel(i.category)}{i.unavailable ? <span className="ml-3 text-accent" data-unavailable>● Unavailable · swap</span> : null}{info[i.id]?.quirk ? <span className="ml-3 text-accent">● Known quirk</span> : null}</p>
+                      <p className="mono mt-0.5 text-fg-muted">{catLabel(i.category)}{i.unavailable ? <span className="ml-3 text-accent" data-unavailable>● Unavailable · swap</span> : null}{info[i.id]?.quirk ? <span className="ml-3 text-accent">● Known quirk</span> : null}{i.must ? <span className="ml-3 text-ink" data-requested>● Requested</span> : null}{i.suggested ? <span className="ml-3 text-accent" data-suggested>● Suggested</span> : null}</p>
+                      {i.clash && <p className="mono mt-1 text-accent" data-clash>UNAVAILABLE FOR YOUR DATES{i.clash.nextFree ? ` · NEXT FREE ${dayLabel(i.clash.nextFree)}` : ""}{i.clash.alternatives.length ? ` · CLOSEST FREE: ${i.clash.alternatives.map((a) => a.name).join(", ")}` : ""}</p>}
                     </div>
                     <p className="mono tnum col-start-2 sm:col-start-auto sm:text-right">{formatInr(i.dayRatePaise)} / day<br /><span className="text-fg-muted">Deposit {formatInr(i.depositPaise)}</span></p>
                     <div className="col-start-2 flex gap-5 sm:col-start-auto">
+                      {i.suggested && <><TextButton aria-label={`Accept ${i.name}`} onClick={() => decideSug(i.id, true)}>Accept</TextButton><TextButton aria-label={`Dismiss ${i.name}`} onClick={() => decideSug(i.id, false)}>Dismiss</TextButton></>}
                       <TextButton aria-expanded={swapping === i.id || !!i.unavailable} aria-label={`Swap ${i.name}`} onClick={() => setSwapping(swapping === i.id ? null : i.id)}>Swap</TextButton>
                       <TextButton aria-label={`Remove ${i.name}`} disabled={chosen.length === 1} className="disabled:text-fg-muted" onClick={() => change(selected.filter((x) => x !== i.id))}>Remove</TextButton>
                     </div>
                   </div>
-                  {(swapping === i.id || i.unavailable) && (
+                  {(swapping === i.id || i.unavailable || i.clash) && (
                     <ul className="mb-4 ml-0 border-l border-accent pl-5 sm:ml-[112px]" aria-label={`Swap ${i.name} for`}>
                       {swapOptions(i, pool, selected).filter((o) => !o.unavailable).length === 0 && <li className="mono py-3 text-fg-muted">Nothing else of this kind is free</li>}
                       {swapOptions(i, pool, selected).filter((o) => !o.unavailable).map((o) => (

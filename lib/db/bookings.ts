@@ -187,7 +187,8 @@ export async function updateKit(user: SessionUser, bookingId: string, itemIds: s
     const added = toAdd.length ? await tx.item.findMany({ where: { id: { in: toAdd }, houseId: booking.houseId, status: "AVAILABLE" } }) : [];
     if (added.length !== toAdd.length) return fail("Some of those items are not available from this house.");
     await tx.bookingItem.deleteMany({ where: { bookingId, itemId: { notIn: [...wanted] } } });
-    if (added.length) await tx.bookingItem.createMany({ data: added.map((i) => ({ bookingId, itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise) })) });
+    await tx.bookingItem.updateMany({ where: { bookingId, itemId: { in: [...wanted] }, suggested: true }, data: { suggested: false, must: true } }); // accepting a suggestion
+    if (added.length) await tx.bookingItem.createMany({ data: added.map((i) => ({ bookingId, itemId: i.id, must: true, dayRatePaise: i.dayRateInrPaise, depositPaise: itemDepositPaise({ type: i.depositRuleType, amount: i.depositRuleAmount } as never, i.valueInrPaise) })) });
     return { ok: true as const };
   });
 }
