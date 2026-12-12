@@ -8,6 +8,8 @@ import { evaluateScan, MAX_PHOTOS_PER_HANDOVER, requiredShots, SHOT_HELP, SHOT_L
 import { bookingLateFeePaise, isOverdue } from "@/lib/domain/lateFees";
 import { IST, addDays, istDayStart } from "@/lib/domain/time";
 import { TransitionError } from "@/lib/domain/booking";
+import { handoverReadiness } from "@/lib/domain/jobs";
+import { emit } from "@/lib/services/emit";
 import type { SessionUser } from "@/lib/auth/session";
 
 type Tx = Prisma.TransactionClient;
@@ -72,6 +74,17 @@ async function contextFor(user: SessionUser, bookingId: string, code: string, no
   return { booking, item, line, elsewhere, now };
 }
 
+/**
+ * An order that went through the warehouse's pick cannot go out until it is packed, funded and the customer has chosen a
+ * pickup slot. Orders that never had a pick job (made before jobs existed) are not held up.
+ */
+export async function pickupBlock(bookingId: string): Promise<string | null> {
+  const [pick, b] = await Promise.all([db.job.findFirst({ where: { bookingId, type: "PICK" }, select: { id: true } }), db.booking.findUnique({ where: { id: bookingId }, select: { status: true, packedAt: true, pickupSlot: true } })]);
+  if (!pick || !b) return null;
+  const r = handoverReadiness(b);
+  return r.ready ? null : r.label;
+}
+
 /** The server decides, using its own clock, whether this scan is allowed. The client only shows the answer. */
 export async function beginScan(user: SessionUser, args: { bookingId: string; phase: Phase; code: string }): Promise<ScanOutcome | { ok: false; code: "NOT_ACTIVE"; message: string }> {
   if (!staffOnly(user)) return { ok: false, code: "NOT_ACTIVE", message: "You do not have access to do that." };
@@ -79,6 +92,7 @@ export async function beginScan(user: SessionUser, args: { bookingId: string; ph
   const ctx = await contextFor(user, args.bookingId, args.code, now);
   if (!ctx) return { ok: false, code: "NOT_ACTIVE", message: "We could not find that booking in your house." };
   const { booking, item, line } = ctx;
+  if (args.phase === "PICKUP") { const hold = await pickupBlock(booking.id); if (hold) return { ok: false, code: "NOT_ACTIVE", message: `${hold}. This order cannot go out yet.` }; }
   const verdict = evaluateScan(args.phase, {
     now, staffHouseId: user.houseId!,
     booking: { status: booking.status, houseId: booking.houseId, pickupAt: booking.pickupAt, renterName: booking.creator.name },
@@ -122,6 +136,8 @@ export async function confirmHandover(user: SessionUser, i: HandoverInput): Prom
   });
   if (!verdict.ok) return fail(verdict.message);
 
+  if (i.phase === "PICKUP") { const hold = await pickupBlock(booking.id); if (hold) return fail(`${hold}. This order cannot go out yet.`); }
+
   // Photos must be ones this booking, item and phase actually uploaded, and cover every required shot.
   const prefix = handoverPrefix(houseId, booking.id, item!.id, i.phase);
   if (i.photoPaths.length > MAX_PHOTOS_PER_HANDOVER || new Set(i.photoPaths).size !== i.photoPaths.length) return fail("Check the photos and try again.");
@@ -148,6 +164,7 @@ export async function confirmHandover(user: SessionUser, i: HandoverInput): Prom
       const handedOver = await tx.handover.findMany({ where: { type: i.phase, bookingItem: { bookingId: booking.id, lineStatus: "APPROVED" } }, select: { bookingItemId: true, scannedAt: true, bookingItem: { select: { dayRatePaise: true } } } });
       const approvedLines = booking.items.filter((l) => l.lineStatus === "APPROVED");
       const done = approvedLines.every((l) => handedOver.some((x) => x.bookingItemId === l.id));
+      if (!done) await emit(tx, i.phase === "PICKUP" ? "handover.scanned" : "return.scanned", { bookingId: booking.id, code: booking.code, briefId: booking.briefId, renterId: booking.creatorId, renterName: booking.creator.name, houseId: booking.houseId }, { done: handedOver.length, total: approvedLines.length, itemName: item!.name });
 
       let lateFeePaise = booking.lateFeePaise;
       if (i.phase === "RETURN" && booking.returnAt) {

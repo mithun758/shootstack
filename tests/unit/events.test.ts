@@ -4,9 +4,29 @@ import { EVENT_MAP, channelFor, noticeFor, rowFor, scope, scopesFor, type EventC
 const ctx: EventContext = { bookingId: "b1", code: "SS-4F7K2", briefId: "br1", renterId: "u-ren", renterName: "Ananya Rao", houseId: "h1", houseName: "Frame & Flare", itemName: "Sony FX3", text: "Zoom ring sticks", at: "2026-12-14T08:30:00Z" };
 
 describe("the event map covers every row of the brief", () => {
-  const rows = ["1", "2a", "2b", "3", "4a", "4b", "4c", "5-6", "7", "8", "9", "10", "11", "12a", "12b", "13", "14", "15", "16"];
+  const rows = ["1", "2a", "2b", "3", "4a", "4b", "4c", "5-6", "7", "8", "9", "10", "11", "12a", "12b", "13", "14", "15", "16", "17a", "17b", "18a", "18b", "18c", "18d", "19", "20", "21", "22"]; // 17 onwards: the warehouse rows
   it("has an entry for each", () => { expect([...new Set(EVENT_MAP.map((e) => e.row))].sort()).toEqual([...rows].sort()); });
   it("has a unique key for each entry", () => { expect(new Set(EVENT_MAP.map((e) => e.key)).size).toBe(EVENT_MAP.length); });
+});
+
+describe("the warehouse rows", () => {
+  const ctx = { bookingId: "b1", code: "SS-AAAAA", briefId: "br1", renterId: "u1", renterName: "Aarav Shah", houseId: "h1", houseName: "Frame & Flare" };
+  it("tells the customer how packing is going, and that the order is ready", () => {
+    expect(noticeFor("pick.scanned", "renter", ctx, { done: 2, total: 5, itemName: "Sony FX3" })?.rendered.title).toBe("Packing · 2 / 5");
+    expect(noticeFor("pick.scanned", "renter", ctx, { done: 5, total: 5, itemName: "Sony FX3" })?.rendered.title).toBe("Your kit is packed");
+    expect(noticeFor("order.ready", "renter", ctx, { items: ["Sony FX3", "Aputure 300d II"], pickupLocation: "Ground floor" })?.rendered).toMatchObject({ title: "Your kit is packed and ready", href: "/shoots/br1" });
+  });
+  it("offers a change to the customer with the differences, and tells the admin first", () => {
+    expect(noticeFor("substitution.proposed", "admin", ctx, { fromName: "A", toName: "B" })?.type).toBe("SUBSTITUTION_FOR_APPROVAL");
+    const n = noticeFor("substitution.approved", "renter", ctx, { fromName: "Aputure 300d II", toName: "Amaran 200x", priceDiffPaise: -330000, depositDiffPaise: -1575000 });
+    expect(n?.rendered.title).toBe("One item changed"); expect(n?.rendered.body).toContain("Aputure 300d II → Amaran 200x"); expect(n?.rendered.body).toContain("−₹3,300");
+    expect(noticeFor("substitution.declined", "admin", ctx, { toName: "B" })?.rendered.tone).toBe("alert");
+  });
+  it("alerts the admin to a problem, and counts handover and return scans for the customer", () => {
+    expect(noticeFor("job.problem", "admin", ctx, { text: "Missing from its bin" })?.rendered.tone).toBe("alert");
+    expect(noticeFor("return.scanned", "renter", ctx, { done: 3, total: 5, itemName: "x" })?.rendered.title).toBe("Returned · 3 / 5");
+    expect(noticeFor("handover.scanned", "renter", ctx, { done: 1, total: 5, itemName: "x" })?.rendered.title).toBe("Handed over · 1 / 5");
+  });
 });
 
 describe("who is told, and what", () => {

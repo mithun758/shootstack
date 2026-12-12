@@ -6,6 +6,7 @@ import { requestBooking, updateKit } from "@/lib/db/bookings";
 import { FUNDING_MODES } from "@/lib/validation/creator";
 import { decideSuggestion, mergeBriefSuggestions, rebuildForRequirements } from "@/lib/db/requirements-kit";
 import { parseEntered } from "@/lib/validation/requirements";
+import { confirmPickupSlot, decideSubstitution as decideSubstitutionJob } from "@/lib/db/jobs";
 
 const uuid = z.string().uuid();
 
@@ -62,6 +63,26 @@ export async function addBriefAction(bookingId: string, text: string) {
   const input = z.object({ bookingId: uuid, text: z.string().trim().min(20, "Paste a little more of the brief.").max(8000) }).safeParse({ bookingId, text });
   if (!input.success) return { ok: false as const, message: input.error.issues[0]?.message ?? "Something is off with that brief." };
   const r = await mergeBriefSuggestions(user, input.data.bookingId, input.data.text);
+  revalidatePath("/shoots/[id]", "page");
+  return r;
+}
+
+/** The customer answers a change the house approved: accept it, or decline it (which alerts the house). */
+export async function answerSubstitutionAction(id: string, accept: boolean) {
+  const user = await requireRole("CREATOR");
+  const i = uuid.safeParse(id);
+  if (!i.success) return { ok: false as const, message: "Something is off with that." };
+  const r = await decideSubstitutionJob(user, i.data, accept ? "ACCEPT" : "DECLINE");
+  revalidatePath("/shoots/[id]", "page");
+  return r;
+}
+
+/** The customer picks a 15-minute pickup slot for a packed order and gets their pickup code. */
+export async function confirmPickupSlotAction(bookingId: string, slotIso: string) {
+  const user = await requireRole("CREATOR");
+  const i = z.object({ bookingId: uuid, slotIso: z.string().max(40) }).safeParse({ bookingId, slotIso });
+  if (!i.success) return { ok: false as const, message: "Something is off with that slot." };
+  const r = await confirmPickupSlot(user, i.data.bookingId, i.data.slotIso);
   revalidatePath("/shoots/[id]", "page");
   return r;
 }

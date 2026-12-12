@@ -139,18 +139,18 @@ model User {
 }
 
 model CreatorProfile {
-  userId         String    @id @db.Uuid
-  name           String
-  dob            DateTime  @db.Date
-  socialHandle   String
-  idDocumentPath String?
-  kycStatus      KycStatus @default(PENDING)
-  kycReviewedBy  String?   @db.Uuid
+  userId             String    @id @db.Uuid
+  name               String
+  dob                DateTime  @db.Date
+  socialHandle       String
+  idDocumentPath     String?
+  kycStatus          KycStatus @default(PENDING)
+  kycReviewedBy      String?   @db.Uuid
   /// Shown to the renter, with "Re-upload ID", when KYC is rejected.
   kycRejectionReason String?
-  user           User      @relation(fields: [userId], references: [id])
-  briefs         Brief[]
-  bookings       Booking[]
+  user               User      @relation(fields: [userId], references: [id])
+  briefs             Brief[]
+  bookings           Booking[]
 }
 
 model RentalHouse {
@@ -159,6 +159,9 @@ model RentalHouse {
   address          String
   pickupLocation   String
   city             String    @default("Bengaluru")
+  /// Counter hours, minutes after midnight IST. Pickup slots run in 15-minute steps between them.
+  opensAt          Int       @default(600)
+  closesAt         Int       @default(1080)
   bufferHours      Int       @default(4)
   lateFeePerDayPct Int       @default(50)
   lateGraceMinutes Int       @default(60)
@@ -195,6 +198,8 @@ model Item {
   passport          PassportEntry[]
 
   @@unique([houseId, serial])
+
+  @@index([modelKey])
 }
 
 model KitTemplate {
@@ -242,6 +247,11 @@ model Booking {
   payments        Payment[]
   deposit         Deposit?
   concern         DamageConcern?
+  /// Every item picked off the shelves for this order. With the customer's slot and funding, the order is READY.
+  packedAt        DateTime?      @db.Timestamptz
+  pickupSlot      DateTime?      @db.Timestamptz
+  pickupCode      String?        @unique
+  jobs            Job[]
 
   @@index([houseId, status])
   @@index([creatorId])
@@ -419,6 +429,7 @@ enum GearImageSource {
   PRESS
   AI
 }
+
 enum GearImageStatus {
   PENDING_REVIEW
   APPROVED
@@ -448,4 +459,102 @@ model GearImage {
 
   @@index([modelKey, status])
   @@index([itemId])
+}
+
+enum JobType {
+  PICK
+  HANDOVER
+  RETURN
+  INSPECTION
+  INTAKE
+}
+
+enum JobStatus {
+  WAITING
+  OPEN
+  CLAIMED
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+
+enum JobEventKind {
+  CLAIM
+  SCAN
+  PHOTO
+  EXCEPTION
+  NOTIFY
+  SUBSTITUTION
+  DONE
+}
+
+enum SubstitutionStatus {
+  PROPOSED
+  APPROVED
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// One piece of warehouse work, made by the system from an order's state. The history of each job is its JobEvents.
+model Job {
+  id        String     @id @default(uuid()) @db.Uuid
+  houseId   String     @db.Uuid
+  bookingId String?    @db.Uuid
+  itemId    String?    @db.Uuid
+  type      JobType
+  status    JobStatus  @default(OPEN)
+  dueAt     DateTime   @db.Timestamptz
+  claimedBy String?    @db.Uuid
+  claimedAt DateTime?  @db.Timestamptz
+  doneAt    DateTime?  @db.Timestamptz
+  createdAt DateTime   @default(now()) @db.Timestamptz
+  booking   Booking?   @relation(fields: [bookingId], references: [id])
+  events    JobEvent[]
+  scans     PickScan[]
+
+  @@unique([bookingId, type])
+  @@index([houseId, status, dueAt])
+}
+
+model JobEvent {
+  id      String       @id @default(uuid()) @db.Uuid
+  jobId   String       @db.Uuid
+  at      DateTime     @default(now()) @db.Timestamptz
+  actorId String?      @db.Uuid
+  kind    JobEventKind
+  payload Json         @default("{}")
+  job     Job          @relation(fields: [jobId], references: [id])
+
+  @@index([jobId, at])
+}
+
+/// An item taken off its shelf for an order. One per line; the second scan of the same unit is refused.
+model PickScan {
+  id            String   @id @default(uuid()) @db.Uuid
+  jobId         String   @db.Uuid
+  bookingItemId String   @unique @db.Uuid
+  itemId        String   @db.Uuid
+  scannedAt     DateTime @default(now()) @db.Timestamptz
+  scannedBy     String   @db.Uuid
+  bin           String?
+  job           Job      @relation(fields: [jobId], references: [id])
+}
+
+/// A different unit or model offered in place of one in the order. Admin approves, then the customer accepts.
+model Substitution {
+  id                 String             @id @default(uuid()) @db.Uuid
+  bookingItemId      String             @db.Uuid
+  fromItemId         String             @db.Uuid
+  toItemId           String             @db.Uuid
+  status             SubstitutionStatus @default(PROPOSED)
+  priceDiffPaise     Int                @default(0)
+  depositDiffPaise   Int                @default(0)
+  proposedBy         String             @db.Uuid
+  decidedBy          String?            @db.Uuid
+  note               String?
+  createdAt          DateTime           @default(now()) @db.Timestamptz
+  customerDecisionAt DateTime?          @db.Timestamptz
+
+  @@index([bookingItemId, status])
 }

@@ -106,7 +106,7 @@ export async function listPending() {
 }
 
 /** Every third-party picture customers can see, for /credits. */
-export const listCredits = () => db.gearImage.findMany({ where: { status: "APPROVED", source: { not: "UPLOAD" } }, orderBy: [{ modelKey: "asc" }, { sortOrder: "asc" }] });
+export const listCredits = () => db.gearImage.findMany({ where: { status: "APPROVED", source: { in: ["WIKIMEDIA", "UNSPLASH", "PEXELS", "PRESS"] } }, orderBy: [{ modelKey: "asc" }, { sortOrder: "asc" }] });
 
 /** The model key an item's pictures hang from. Items outside the demo catalogue get one made from their name, once. */
 export async function ensureModelKey(houseId: string, itemId: string): Promise<{ id: string; modelKey: string; name: string; category: string } | null> {

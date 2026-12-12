@@ -8,7 +8,7 @@ const SHOTS = "screenshots/milestone-1";
 const roles = [
   { role: "CREATOR", phone: "+919000000011", home: "/shoots", heading: "Your shoots" },
   { role: "HOUSE_ADMIN", phone: "+919000000002", home: "/inbox", heading: "Inbox" }, // /orders, until the orders screen replaces the inbox
-  { role: "WAREHOUSE", phone: "+919000000003", home: "/scan", heading: "Scan mode" },
+  { role: "WAREHOUSE", phone: "+919000000003", home: "/w", heading: "Tasks." },
   { role: "OPS", phone: "+919000000001", home: "/kyc-queue", heading: "KYC queue" },
   { role: "AGENCY", phone: "+919000000004", home: "/agency", heading: "Agency" },
 ] as const;

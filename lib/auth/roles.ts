@@ -3,7 +3,7 @@ import type { Role } from "@prisma/client";
 export const ROLE_HOME: Record<Role, string> = {
   CREATOR: "/shoots",
   HOUSE_ADMIN: "/orders",
-  WAREHOUSE: "/scan",
+  WAREHOUSE: "/w",
   OPS: "/kyc-queue",
   AGENCY: "/agency",
   INVENTORY: "/inventory/images/review",

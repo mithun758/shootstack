@@ -14,6 +14,7 @@ import type { Extracted } from "@/lib/domain/brief-extract";
 import { notifyTransition } from "@/lib/services/status-notifications";
 import { notifyAll } from "@/lib/services/notifications";
 import { announce } from "@/lib/services/live";
+import { syncJobs } from "./jobs";
 import { scope } from "@/lib/events";
 import type { SessionUser } from "@/lib/auth/session";
 
@@ -39,6 +40,7 @@ export async function applyTransition(
   await notifyTransition(tx, booking.id, event, { actorId: audit.actorId, reason: typeof payload.reason === "string" ? payload.reason : undefined, partial: payload.partial === true, quotePaise: typeof payload.quotePaise === "number" ? payload.quotePaise : undefined });
   const who = await tx.booking.findUnique({ where: { id: booking.id }, select: { creatorId: true, houseId: true } });
   if (who) await announce(tx, [scope.user(who.creatorId), scope.house(who.houseId)]); // the calendar, Today and the order itself all change
+  await syncJobs(tx, booking.id); // the warehouse's jobs follow the order
   return to;
 }
 

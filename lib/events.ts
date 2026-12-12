@@ -34,7 +34,8 @@ export const hrefs = {
 export type EventKey =
   | "renter.signed_up" | "kyc.approved" | "kyc.rejected" | "order.placed" | "order.approved" | "order.partly_approved" | "order.rejected"
   | "payment.received" | "order.funded" | "pickup.reminder" | "order.picked_up" | "issue.reported" | "order.overdue" | "order.returned"
-  | "inspection.ok" | "concern.raised" | "concern.responded" | "order.settled" | "item.under_repair" | "passport.noted";
+  | "inspection.ok" | "concern.raised" | "concern.responded" | "order.settled" | "item.under_repair" | "passport.noted"
+  | "pick.scanned" | "order.ready" | "substitution.proposed" | "substitution.approved" | "substitution.declined" | "substitution.accepted" | "job.problem" | "handover.scanned" | "return.scanned" | "pickup.slot_chosen";
 
 export interface EventRow {
   /** The row of the brief's event map. */
@@ -69,6 +70,16 @@ export const EVENT_MAP: EventRow[] = [
   { row: "13", key: "concern.responded", by: "renter", admin: { type: "CONCERN_RESPONDED", href: hrefs.adminReturns }, renter: null, scopes: renterAndHouse },
   { row: "14", key: "order.settled", by: "admin", admin: null, renter: { type: "CONCERN_SETTLED", href: hrefs.renterDeposit }, scopes: renterAndHouse },
   { row: "15", key: "item.under_repair", by: "admin", admin: null, renter: { type: "ITEM_UNAVAILABLE", href: hrefs.renterOrder }, scopes: (c) => [...(c.houseId ? [scope.house(c.houseId)] : []), ...(c.renterId ? [scope.user(c.renterId)] : [])] },
+  { row: "17a", key: "pick.scanned", by: "system", admin: null, renter: { type: "PACKING_PROGRESS", href: hrefs.renterOrder }, scopes: renterAndHouse },
+  { row: "17b", key: "order.ready", by: "system", admin: null, renter: { type: "ORDER_READY", href: hrefs.renterOrder }, scopes: renterAndHouse },
+  { row: "18a", key: "substitution.proposed", by: "system", admin: { type: "SUBSTITUTION_FOR_APPROVAL", href: () => "/warehouse-desk" }, renter: null, scopes: renterAndHouse },
+  { row: "18b", key: "substitution.approved", by: "admin", admin: null, renter: { type: "SUBSTITUTION_OFFER", href: hrefs.renterOrder }, scopes: renterAndHouse },
+  { row: "18c", key: "substitution.declined", by: "renter", admin: { type: "SUBSTITUTION_DECLINED", href: () => "/warehouse-desk" }, renter: null, scopes: renterAndHouse },
+  { row: "18d", key: "substitution.accepted", by: "renter", admin: { type: "SUBSTITUTION_ACCEPTED", href: () => "/warehouse-desk" }, renter: null, scopes: renterAndHouse },
+  { row: "19", key: "job.problem", by: "system", admin: { type: "JOB_PROBLEM", href: () => "/warehouse-desk" }, renter: null, scopes: renterAndHouse },
+  { row: "20", key: "handover.scanned", by: "system", admin: null, renter: { type: "HANDOVER_PROGRESS", href: hrefs.renterOrder }, scopes: renterAndHouse },
+  { row: "21", key: "return.scanned", by: "system", admin: null, renter: { type: "RETURN_PROGRESS", href: hrefs.renterOrder }, scopes: renterAndHouse },
+  { row: "22", key: "pickup.slot_chosen", by: "renter", admin: { type: "PICKUP_SLOT_CHOSEN", href: hrefs.adminToday }, renter: null, scopes: renterAndHouse },
   { row: "16", key: "passport.noted", by: "admin", admin: null, renter: null, scopes: (c) => (c.houseId ? [scope.house(c.houseId)] : []) },
 ];
 

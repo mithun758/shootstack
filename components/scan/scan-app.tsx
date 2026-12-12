@@ -25,11 +25,12 @@ const Heading = React.forwardRef<HTMLHeadingElement, { children: React.ReactNode
   return <h1 ref={ref} tabIndex={-1} className="font-heading text-2xl font-semibold outline-none">{children}</h1>;
 });
 
-export function ScanApp({ houseName, pickups, out }: { houseName: string; pickups: ScanBooking[]; out: ScanBooking[] }) {
+export function ScanApp({ houseName, pickups, out, start }: { houseName: string; pickups: ScanBooking[]; out: ScanBooking[]; start?: { bookingId: string; phase: Phase } | null }) {
   const router = useRouter();
-  const [view, setView] = React.useState<View>("home");
-  const [bookingId, setBookingId] = React.useState<string | null>(null);
-  const [phase, setPhase] = React.useState<Phase>("PICKUP");
+  const known = start && [...pickups, ...out].some((b) => b.id === start.bookingId) ? start : null; // opened from a warehouse job
+  const [view, setView] = React.useState<View>(known ? "booking" : "home");
+  const [bookingId, setBookingId] = React.useState<string | null>(known?.bookingId ?? null);
+  const [phase, setPhase] = React.useState<Phase>(known?.phase ?? "PICKUP");
   const [task, setTask] = React.useState<HandoverTask | null>(null);
   const [done, setDone] = React.useState<Done | null>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);

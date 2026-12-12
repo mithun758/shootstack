@@ -84,6 +84,13 @@ export async function cleanup() {
   // Notifications about test bookings, including the ones the real house admin and ops were sent.
   await db.$executeRaw`DELETE FROM "Notification" WHERE payload->>'bookingId' = ANY(${bids}::text[])`;
   await db.notification.deleteMany({ where: { userId: { in: ids } } });
+  // The warehouse's side of a test booking: jobs and their history, pick scans, and any change offered.
+  const jobs = await db.job.findMany({ where: { bookingId: { in: bids } }, select: { id: true } });
+  const lines = await db.bookingItem.findMany({ where: { bookingId: { in: bids } }, select: { id: true } });
+  await db.substitution.deleteMany({ where: { bookingItemId: { in: lines.map((l) => l.id) } } });
+  await db.pickScan.deleteMany({ where: { jobId: { in: jobs.map((j) => j.id) } } });
+  await db.jobEvent.deleteMany({ where: { jobId: { in: jobs.map((j) => j.id) } } });
+  await db.job.deleteMany({ where: { id: { in: jobs.map((j) => j.id) } } });
   await db.handover.deleteMany({ where: { bookingItem: { bookingId: { in: bids } } } });
   await db.deposit.deleteMany({ where: { bookingId: { in: bids } } });
   await db.payment.deleteMany({ where: { bookingId: { in: bids } } });
@@ -167,8 +174,11 @@ export async function makeTestItems(n: number, category: "CAMERA" | "LENS" | "LI
   return out;
 }
 
-/** A funded booking with its deposit held. Optionally already out, with a pickup handover on record. */
-export async function makeFunded(o: { creatorId: string; itemIds: string[]; status?: "FUNDED" | "PICKED_UP"; returnInHours?: number }) {
+/**
+ * A funded booking with its deposit held. Optionally already out, with a pickup handover on record.
+ * By default it is ready at the counter (packed, with a pickup slot and code); `ready: false` leaves it to the warehouse to pick.
+ */
+export async function makeFunded(o: { creatorId: string; itemIds: string[]; status?: "FUNDED" | "PICKED_UP"; returnInHours?: number; ready?: boolean }) {
   const houseId = await houseZero();
   const items = await db.item.findMany({ where: { id: { in: o.itemIds } } });
   const now = new Date();
@@ -178,7 +188,7 @@ export async function makeFunded(o: { creatorId: string; itemIds: string[]; stat
   const brief = await db.brief.create({ data: { creatorId: o.creatorId, shootType: "product", status: "KIT_SENT" } }); // the creator reaches a shoot through its brief
   const b = await db.booking.create({
     data: {
-      code: `E2E-${Math.random().toString(36).slice(2, 7).toUpperCase()}`, creatorId: o.creatorId, houseId, briefId: brief.id, status, fundingMode: "AGENCY", quotePaise: 1_000_000, pickupAt, returnAt,
+      code: `E2E-${Math.random().toString(36).slice(2, 7).toUpperCase()}`, creatorId: o.creatorId, houseId, briefId: brief.id, status, fundingMode: "AGENCY", quotePaise: 1_000_000, pickupAt, returnAt, ...(o.ready === false ? {} : { packedAt: now, pickupSlot: now, pickupCode: `T${Math.random().toString(36).slice(2, 7).toUpperCase()}` }),
       items: { create: items.map((i) => ({ itemId: i.id, dayRatePaise: i.dayRateInrPaise, depositPaise: 1_250_000, lineStatus: "APPROVED" as const })) },
     },
     include: { items: true },

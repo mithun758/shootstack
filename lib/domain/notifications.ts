@@ -7,7 +7,8 @@ export type NotificationType =
   | "PICKUP_REMINDER" | "PICKED_UP" | "RETURNED"
   | "OVERDUE_REMINDER" | "OVERDUE_ALERT" | "NEXT_BOOKING_AT_RISK"
   | "CONCERN_RAISED" | "CONCERN_RESPONDED" | "CONCERN_SETTLED" | "DEPOSIT_RELEASED" | "REFUND_PENDING"
-  | "KYC_SUBMITTED" | "ISSUE_REPORTED" | "ISSUE_RECORDED" | "ITEM_UNAVAILABLE" | "ORDER_PARTLY_APPROVED";
+  | "KYC_SUBMITTED" | "ISSUE_REPORTED" | "ISSUE_RECORDED" | "ITEM_UNAVAILABLE" | "ORDER_PARTLY_APPROVED"
+  | "PACKING_PROGRESS" | "ORDER_READY" | "SUBSTITUTION_FOR_APPROVAL" | "SUBSTITUTION_OFFER" | "SUBSTITUTION_DECLINED" | "SUBSTITUTION_ACCEPTED" | "JOB_PROBLEM" | "HANDOVER_PROGRESS" | "RETURN_PROGRESS" | "PICKUP_SLOT_CHOSEN";
 
 export type Tone = "info" | "success" | "warning" | "alert";
 export interface Rendered { title: string; body: string; href: string; tone: Tone }
@@ -85,6 +86,26 @@ export function render(type: NotificationType, p: Payload): Rendered {
       return { title: "An item in your kit is unavailable", body: `${s(p.itemName, "An item")} is not available right now. Swap it for something similar before you order.`, href, tone: "warning" };
     case "ORDER_PARTLY_APPROVED":
       return { title: "Some items need swapping", body: `${house} approved part of ${code}. Swap the rest for alternatives, or leave them out.`, href, tone: "warning" };
+    case "PACKING_PROGRESS":
+      return { title: n(p.done) >= n(p.total) ? "Your kit is packed" : `Packing · ${n(p.done)} / ${n(p.total)}`, body: `${s(p.itemName, "An item")} is packed for ${code}.`, href, tone: "info" };
+    case "ORDER_READY":
+      return { title: "Your kit is packed and ready", body: `${items(list(p.items))} ${list(p.items).length === 1 ? "is" : "are"} ready at ${s(p.pickupLocation, house)}. Choose a pickup slot to finish.`, href, tone: "success" };
+    case "SUBSTITUTION_FOR_APPROVAL":
+      return { title: "Substitution to approve", body: `${s(p.fromName, "An item")} on ${code} could not be picked. The warehouse offers ${s(p.toName, "another item")}.`, href: s(p.href, "/warehouse-desk"), tone: "warning" };
+    case "SUBSTITUTION_OFFER":
+      return { title: "One item changed", body: `${s(p.fromName, "An item")} → ${s(p.toName, "another item")}. Price ${n(p.priceDiffPaise) >= 0 ? "+" : "−"}${formatInr(Math.abs(n(p.priceDiffPaise)))}, deposit ${n(p.depositDiffPaise) >= 0 ? "+" : "−"}${formatInr(Math.abs(n(p.depositDiffPaise)))}. Accept or decline.`, href, tone: "warning" };
+    case "SUBSTITUTION_DECLINED":
+      return { title: "Substitution declined", body: `${s(p.renter, "The customer")} declined ${s(p.toName, "the change")} on ${code}. The item needs another answer.`, href: s(p.href, "/warehouse-desk"), tone: "alert" };
+    case "SUBSTITUTION_ACCEPTED":
+      return { title: "Substitution accepted", body: `${s(p.renter, "The customer")} accepted ${s(p.toName, "the change")} on ${code}. Picking can carry on.`, href: s(p.href, "/warehouse-desk"), tone: "success" };
+    case "JOB_PROBLEM":
+      return { title: "Warehouse problem", body: `${s(p.text, "A problem was reported")} on ${code}${s(p.itemName) ? ` (${s(p.itemName)})` : ""}. The job is blocked until you look.`, href: s(p.href, "/warehouse-desk"), tone: "alert" };
+    case "HANDOVER_PROGRESS":
+      return { title: `Handed over · ${n(p.done)} / ${n(p.total)}`, body: `${s(p.itemName, "An item")} is out on ${code}.`, href, tone: "info" };
+    case "RETURN_PROGRESS":
+      return { title: `Returned · ${n(p.done)} / ${n(p.total)}`, body: `${s(p.itemName, "An item")} is back from ${code}.`, href, tone: "info" };
+    case "PICKUP_SLOT_CHOSEN":
+      return { title: "Pickup slot chosen", body: `${s(p.renter, "The customer")} will collect ${code} at ${at(p.slot)}.`, href: s(p.href, "/today"), tone: "info" };
     case "REFUND_PENDING":
       return { title: "A refund is waiting", body: `The refund of ${formatInr(n(p.amountPaise))} for ${code} has not gone through yet. Retry it from Returns.`, href: s(p.href, "/concerns"), tone: "warning" };
   }
