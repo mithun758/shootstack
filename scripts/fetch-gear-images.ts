@@ -30,6 +30,24 @@ async function search(term: string): Promise<CommonsPage[]> {
   return Object.values(json.query?.pages ?? {});
 }
 
+/** Wider searches for when the exact model has no free picture: the same product family, still by name. A reviewer checks every one. */
+const FAMILY: Record<string, string[]> = {
+  "sony-a7s-iii": ["Sony A7S", "Sony Alpha 7S", "Sony ILCE-7S"], "sony-fx3": ["Sony FX3", "Sony FX30", "Sony Cinema Line"],
+  "smallhd-indie-7": ["SmallHD", "field monitor"], "atomos-ninja-v-plus": ["Atomos Ninja", "Atomos Shogun", "Atomos"],
+  "tilta-cage-fx3": ["camera cage", "Tilta"], "smallrig-matte-box": ["matte box", "SmallRig"],
+  "sony-fe-24-70-gm-ii": ["Sony 24-70", "Sony FE 24-70", "24-70mm f/2.8"], "sony-fe-16-35-gm": ["Sony 16-35", "FE 16-35"], "sony-fe-70-200-gm-ii": ["Sony 70-200", "FE 70-200"],
+  "sony-fe-35-gm": ["Sony 35mm", "FE 35mm"], "sigma-18-35-art": ["Sigma 18-35", "Sigma Art lens"], "sigma-85-dg-dn": ["Sigma 85mm", "Sigma 85"],
+  "tamron-28-75-g2": ["Tamron 28-75"], "samyang-12-t2-2": ["Samyang 12mm", "Samyang cine"], "tiffen-nd-set": ["neutral density filter", "ND filter"],
+  "aputure-300d-ii": ["Aputure 300", "Aputure LS", "Aputure light"], "aputure-120d-ii": ["Aputure 120", "Aputure LS", "Aputure light"], "aputure-amaran-200x": ["Aputure Amaran", "Amaran"],
+  "aputure-amaran-100x": ["Aputure Amaran", "Amaran"], "aputure-mc-pro-4": ["Aputure MC", "Aputure"], "godox-sl60w": ["Godox SL", "Godox"], "godox-vl300": ["Godox VL", "Godox"],
+  "nanlite-forza-60b": ["Nanlite", "Nanlite Forza"], "nanlite-pavotube-ii-30x": ["PavoTube", "Nanlite"], "aputure-lightdome-ii": ["Light Dome", "Aputure Lantern", "softbox"],
+  "manfrotto-nitrotech-612": ["Manfrotto tripod", "Manfrotto"], "kino-flo-diva-lite-415": ["Kino Flo"], "dji-rs-3-pro": ["DJI RS 3", "DJI Ronin RS"], "dji-rs-3": ["DJI RS 3", "DJI Ronin RS"],
+  "dji-rs-4-pro": ["DJI RS 4", "DJI RS"], "dji-rsc-2": ["DJI RSC", "DJI Ronin-SC", "DJI Ronin"], "zhiyun-crane-4": ["Zhiyun Crane", "Zhiyun"], "zhiyun-weebill-3s": ["Zhiyun Weebill", "Zhiyun"],
+  "dji-ronin-4d": ["DJI Ronin 4D", "DJI Ronin"], "sennheiser-mke-600": ["Sennheiser MKE", "Sennheiser shotgun"], "rode-ntg5": ["Rode NTG", "Rode shotgun"],
+  "rode-wireless-pro": ["Rode Wireless", "Rode Wireless GO"], "dji-mic-2": ["DJI Mic", "DJI wireless microphone"], "zoom-h6": ["Zoom H6", "Zoom H5", "Zoom Handy Recorder"],
+  "hollyland-mars-4k": ["Hollyland", "wireless video transmitter"],
+};
+
 async function main() {
   const only = process.argv.slice(2);
   const models = GEAR_CATALOGUE.filter((m) => !only.length || only.includes(m.key));
@@ -38,7 +56,7 @@ async function main() {
     const existing = await db.gearImage.count({ where: { modelKey: m.key, itemId: null, source: "WIKIMEDIA" } });
     let found: ReturnType<typeof pickCandidates> = [];
     if (existing === 0) {
-      for (const term of m.terms) {
+      for (const term of [...m.terms, ...(FAMILY[m.key] ?? [])]) {
         const pages = (await search(term).catch(() => [])).filter((p) => titleMatches(p.title, term));
         found = pickCandidates(pages, 3);
         if (found.length) break;

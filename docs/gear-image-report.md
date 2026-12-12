@@ -161,3 +161,15 @@ NONE FOUND · NEEDS UPLOAD
 ### Hollyland Mars 4K Monitor TX/RX (`hollyland-mars-4k`)
 
 NONE FOUND · NEEDS UPLOAD
+
+## Manufacturer press images (2026-12-12)
+
+- Sony A7S III: NONE FOUND
+- Aputure 300d II: NONE FOUND
+- DJI RS 3: NONE FOUND
+
+## Manufacturer press images (2026-12-12)
+
+- Sony A7S III: NONE FOUND
+- Aputure 300d II: NONE FOUND
+- DJI RS 3: NONE FOUND

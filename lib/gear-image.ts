@@ -3,7 +3,7 @@ import { drawingFor, type GearDrawing } from "./gear-models";
 /** A GearImage row as the resolver sees it. */
 export interface ImageRow {
   id: string; modelKey: string; itemId: string | null; storagePath: string; width: number; height: number;
-  source: "UPLOAD" | "WIKIMEDIA" | "UNSPLASH" | "PEXELS"; author: string | null; licence: string | null; sourceUrl: string | null;
+  source: "UPLOAD" | "WIKIMEDIA" | "UNSPLASH" | "PEXELS" | "PRESS" | "AI"; author: string | null; licence: string | null; sourceUrl: string | null;
   status: "PENDING_REVIEW" | "APPROVED" | "REJECTED"; isCover: boolean; sortOrder: number;
 }
 
@@ -19,11 +19,12 @@ const publicBase = () => (process.env.NEXT_PUBLIC_GEAR_PUBLIC_BASE ? process.env
 /** Files for one image live side by side: <base>-1600.webp, <base>-640.webp and the untouched original <base>-orig.<ext>. */
 export const imageFiles = (storagePath: string) => ({ w1600: `${storagePath}-1600.webp`, w640: `${storagePath}-640.webp` });
 
-const SOURCE_LABEL = { UPLOAD: "", WIKIMEDIA: "WIKIMEDIA", UNSPLASH: "UNSPLASH", PEXELS: "PEXELS" } as const;
+const SOURCE_LABEL = { UPLOAD: "", WIKIMEDIA: "WIKIMEDIA", UNSPLASH: "UNSPLASH", PEXELS: "PEXELS", PRESS: "MANUFACTURER", AI: "AI-GENERATED" } as const;
 
 /** "PHOTO · J. DOE · CC BY-SA 4.0 · WIKIMEDIA". Our own photos need no credit; everyone else's always has one. */
 export function attributionFor(r: Pick<ImageRow, "source" | "author" | "licence" | "sourceUrl">): Attribution | null {
   if (r.source === "UPLOAD") return null;
+  if (r.source === "AI") return { text: "ILLUSTRATIVE IMAGE · AI-GENERATED · NOT THE EXACT UNIT", url: null };
   const parts = ["PHOTO", (r.author ?? "UNKNOWN").toUpperCase(), (r.licence ?? "").toUpperCase(), SOURCE_LABEL[r.source]].filter(Boolean);
   return { text: parts.join(" · "), url: r.sourceUrl };
 }

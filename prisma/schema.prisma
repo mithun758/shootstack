@@ -416,6 +416,8 @@ enum GearImageSource {
   WIKIMEDIA
   UNSPLASH
   PEXELS
+  PRESS
+  AI
 }
 enum GearImageStatus {
   PENDING_REVIEW

@@ -22,7 +22,7 @@ export interface Processed { w1600: Buffer; w640: Buffer; original: Buffer; orig
  * since browsers cannot show HEIC); the two derivatives are the same pixels scaled down, never cropped or recoloured.
  * `crop` is the person's own 4:3 frame on their own photo, as fractions of the image; third-party pictures are never cropped.
  */
-export async function processImage(input: Uint8Array, opts: { crop?: { x: number; y: number; w: number; h: number } | null } = {}): Promise<Processed> {
+export async function processImage(input: Uint8Array, opts: { crop?: { x: number; y: number; w: number; h: number } | null; minEdge?: number } = {}): Promise<Processed> {
   if (input.length > MAX_BYTES) throw new ImageError("That file is over 15 MB");
   const kind = sniff(input);
   if (!kind) throw new ImageError("Use a JPEG, PNG, WebP or HEIC photo");
@@ -47,7 +47,8 @@ export async function processImage(input: Uint8Array, opts: { crop?: { x: number
   }
   const done = await img.toBuffer({ resolveWithObject: true });
   const { width, height } = done.info;
-  if (Math.max(width, height) < MIN_LONG_EDGE) throw new ImageError(`Use a larger photo: the long edge must be at least ${MIN_LONG_EDGE} px (this one is ${Math.max(width, height)})`);
+  const minEdge = opts.minEdge ?? MIN_LONG_EDGE;
+  if (Math.max(width, height) < minEdge) throw new ImageError(`Use a larger photo: the long edge must be at least ${minEdge} px (this one is ${Math.max(width, height)})`);
   const resize = (n: number) => sharp(done.data).resize({ width: n, height: n, fit: "inside", withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
   const originalOut = opts.crop || kind === "heic" ? await sharp(done.data).jpeg({ quality: 95 }).toBuffer() : buf;
   return { w1600: await resize(1600), w640: await resize(640), original: originalOut, originalExt: opts.crop || kind === "heic" ? "jpg" : ext, width, height };
