@@ -1,4 +1,3 @@
-import sharp from "sharp";
 
 export const MAX_BYTES = 15 * 1024 * 1024;
 export const MIN_LONG_EDGE = 1200;
@@ -23,6 +22,8 @@ export interface Processed { w1600: Buffer; w640: Buffer; original: Buffer; orig
  * `crop` is the person's own 4:3 frame on their own photo, as fractions of the image; third-party pictures are never cropped.
  */
 export async function processImage(input: Uint8Array, opts: { crop?: { x: number; y: number; w: number; h: number } | null; minEdge?: number } = {}): Promise<Processed> {
+  // Loaded only when a picture is actually being processed, so a host where the native image library is missing still serves every page.
+  const sharp = (await import("sharp")).default;
   if (input.length > MAX_BYTES) throw new ImageError("That file is over 15 MB");
   const kind = sniff(input);
   if (!kind) throw new ImageError("Use a JPEG, PNG, WebP or HEIC photo");

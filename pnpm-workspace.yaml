@@ -3,3 +3,10 @@ allowBuilds:
   '@prisma/engines': true
   esbuild: true
   prisma: true
+  sharp: true
+
+# Install the native image library for the machine that builds (Vercel is linux-x64) as well as this one.
+supportedArchitectures:
+  os: [current, linux]
+  cpu: [current, x64]
+  libc: [current, glibc]
