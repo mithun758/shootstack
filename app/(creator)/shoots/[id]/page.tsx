@@ -12,6 +12,7 @@ import { itemDepositPaise } from "@/lib/domain/deposit";
 import { addDays } from "@/lib/domain/time";
 import { z } from "zod";
 import { resolveGear } from "@/lib/db/gear-images";
+import { warehouseView } from "@/lib/db/warehouse-view";
 import { lineAvailability, requirementsView } from "@/lib/db/requirements-view";
 import { ShootFlow, type FlowAddable, type FlowBooking } from "@/components/creator/shoot-flow";
 
@@ -60,6 +61,7 @@ export default async function ShootPage({ params, searchParams }: { params: Prom
         concern: concern ? { status: concern.status, lines: concern.lines, response: concern.response, finalLines: concern.finalLines } : null,
       };
     }
+    flowBooking.warehouse = await warehouseView(user, booking);
     if (booking.status !== "DRAFT") {
       const days = booking.pickupAt && booking.returnAt ? rentalDays(booking.pickupAt, booking.returnAt) : 1;
       const approved = booking.items.filter((l) => l.lineStatus !== "REJECTED");

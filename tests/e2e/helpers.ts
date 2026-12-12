@@ -193,6 +193,8 @@ export async function makeFunded(o: { creatorId: string; itemIds: string[]; stat
     },
     include: { items: true },
   });
+  // A funded order holds its items, as a real one does.
+  for (const i of items) await db.$executeRaw`INSERT INTO "ItemReservation" ("id","itemId","bookingId",period) VALUES (gen_random_uuid(), ${i.id}::uuid, ${b.id}::uuid, tstzrange(${new Date(Math.min(pickupAt.getTime(), returnAt.getTime() - 3_600_000))}::timestamptz, ${new Date(returnAt.getTime() + 4 * 3_600_000)}::timestamptz, '[)'))`;
   const dep = items.length * 1_250_000;
   await db.payment.createMany({ data: [
     { bookingId: b.id, kind: "RENTAL", payer: "AGENCY", provider: "simulated", providerRef: `${b.code}-r`, groupRef: `${b.code}-r`, amountPaise: 1_000_000, status: "PAID", paidAt: new Date() },

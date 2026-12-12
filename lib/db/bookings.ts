@@ -232,6 +232,7 @@ export interface InboxLine {
   id: string; itemId: string; name: string; serial: string; category: string;
   dayRatePaise: number; depositPaise: number; rentalPaise: number;
   availability: { available: true } | { available: false; message: string };
+  image: import("@/lib/gear-image").ResolvedImage | null;
 }
 export interface InboxRequest {
   id: string; code: string; creatorName: string; socialHandle: string; createdAt: Date;
@@ -250,12 +251,14 @@ export async function listInbox(houseId: string): Promise<InboxRequest[]> {
   const from = new Date(Math.min(...bookings.map((b) => b.pickupAt!.getTime())) - 7 * 86_400_000);
   const to = new Date(Math.max(...bookings.map((b) => b.returnAt!.getTime())) + 7 * 86_400_000);
   const reservations = await listReservations(db, { itemIds, from, to });
+  const { resolveGear } = await import("./gear-images");
+  const imgs = await resolveGear(bookings.flatMap((b) => b.items.map((l) => ({ id: l.itemId, name: l.item.name, category: l.item.category, modelKey: l.item.modelKey }))));
 
   return bookings.map((b) => {
     const days = rentalDays(b.pickupAt!, b.returnAt!);
     const lines: InboxLine[] = b.items.map((l) => {
       const v = checkAvailability({ itemStatus: l.item.status, pickupAt: b.pickupAt!, returnAt: b.returnAt!, bufferHours: b.house.bufferHours, reservations: reservations.filter((r) => r.itemId === l.itemId).map(toPeriod) });
-      return { id: l.id, itemId: l.itemId, name: l.item.name, serial: l.item.serial, category: l.item.category, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, rentalPaise: lineRentalPaise(l.dayRatePaise, days), availability: v.available ? { available: true } : { available: false, message: unavailableMessage(v.reason) } };
+      return { id: l.id, itemId: l.itemId, name: l.item.name, serial: l.item.serial, category: l.item.category, dayRatePaise: l.dayRatePaise, depositPaise: l.depositPaise, rentalPaise: lineRentalPaise(l.dayRatePaise, days), availability: v.available ? { available: true } : { available: false, message: unavailableMessage(v.reason) }, image: imgs[l.itemId]?.cover ?? null };
     });
     const sum = kitSummary(lines, days);
     return { id: b.id, code: b.code, creatorName: b.creator.name, socialHandle: b.creator.socialHandle, createdAt: b.createdAt, pickupAt: b.pickupAt!, returnAt: b.returnAt!, days, fundingMode: b.fundingMode, lines, rentalPaise: sum.rentalPaise ?? 0, depositPaise: sum.depositPaise };

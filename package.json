@@ -16,7 +16,8 @@
     "storage:setup": "tsx scripts/setup-storage.ts",
     "gear:key": "tsx scripts/key-subject.ts --gear",
     "gear:prompts": "tsx scripts/gear-prompts.ts",
-    "gear:fetch": "tsx --conditions react-server scripts/fetch-gear-images.ts"
+    "gear:fetch": "tsx --conditions react-server scripts/fetch-gear-images.ts",
+    "test:connected": "sh scripts/run-connected.sh"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

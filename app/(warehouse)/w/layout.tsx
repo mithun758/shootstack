@@ -1,5 +1,5 @@
 import { requireRole } from "@/lib/auth/guards";
-import { LiveRefresh } from "@/components/shell/live-refresh";
+import { LiveBaseline } from "@/components/shell/live-baseline";
 import { WarehouseTabs } from "@/components/warehouse/tabs";
 
 export const metadata = { title: "Warehouse · ShootStack" };
@@ -9,7 +9,7 @@ export default async function WarehouseApp({ children }: { children: React.React
   await requireRole("WAREHOUSE");
   return (
     <div className="mx-auto flex min-h-dvh max-w-[520px] flex-col pb-24" data-warehouse-app>
-      <LiveRefresh />
+      <LiveBaseline />
       <div className="flex-1 px-4 pt-5">{children}</div>
       <WarehouseTabs />
     </div>

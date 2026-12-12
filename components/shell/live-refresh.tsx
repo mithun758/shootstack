@@ -4,16 +4,17 @@ import { useRouter } from "next/navigation";
 
 type Snapshot = { ok: boolean; v: Record<string, number>; channels: Record<string, string> };
 const POLL_MS = Number(process.env.NEXT_PUBLIC_LIVE_POLL_MS ?? 5000);
-const QUIET_POLL_MS = 30_000; // while the live connection is up, polling is only a safety net
+// While the live connection is up, polling is only a safety net. An explicit poll interval (set for tests) is kept as given.
+const QUIET_POLL_MS = process.env.NEXT_PUBLIC_LIVE_POLL_MS ? POLL_MS : 30_000;
 
 /**
  * Keeps an open page honest. A ping on the caller's own channels, or the poll when the connection is down, asks the
  * server "has anything changed for me?" and, when a counter has moved, refreshes the page in place. It never carries
  * data itself and never reads another person's counters.
  */
-export function LiveRefresh() {
+export function LiveRefresh({ initial }: { initial?: Record<string, number> } = {}) {
   const router = useRouter();
-  const last = React.useRef<Record<string, number> | null>(null);
+  const last = React.useRef<Record<string, number> | null>(initial ?? null);
   const live = React.useRef(false);
   const timer = React.useRef<number | null>(null);
 

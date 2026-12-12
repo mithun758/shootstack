@@ -21,7 +21,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/deposits", label: "Deposits", icon: Wallet },
 ];
 
-export function HouseShell({ houseName, signOut, children }: { houseName: React.ReactNode; signOut: React.ReactNode; children: React.ReactNode }) {
+export function HouseShell({ live, houseName, signOut, children }: { live?: React.ReactNode; houseName: React.ReactNode; signOut: React.ReactNode; children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [palette, setPalette] = React.useState(false);
@@ -40,7 +40,7 @@ export function HouseShell({ houseName, signOut, children }: { houseName: React.
   }, [go]);
   return (
     <div className="min-h-dvh bg-canvas text-ink md:grid md:grid-cols-[232px_1fr]">
-      <LiveRefresh />
+      {live ?? <LiveRefresh />}
       <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-dvh md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-4 py-3 md:block md:px-5 md:py-5">
           <div>

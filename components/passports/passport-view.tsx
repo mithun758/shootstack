@@ -5,6 +5,8 @@ import { duration, ease } from "@/components/motion/presets";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Modal } from "@/components/ui/overlays";
+import { GearImage } from "@/components/ui/gear-image";
+import type { ResolvedImage } from "@/lib/gear-image";
 import { PassportCard } from "@/components/ui/gear";
 import { StatusPill } from "@/components/ui/status-pill";
 import { BeforeAfter } from "@/components/inspections/photos";
@@ -12,7 +14,7 @@ import { formatInr } from "@/lib/domain/money";
 import { IST } from "@/lib/domain/time";
 import type { PassportEntryView } from "@/lib/db/passports";
 
-export function PassportView({ item, entries }: { item: { id: string; name: string; serial: string; category: string }; entries: PassportEntryView[] }) {
+export function PassportView({ item, entries, image = null }: { item: { id: string; name: string; serial: string; category: string }; entries: PassportEntryView[]; image?: ResolvedImage | null }) {
   const [pair, setPair] = React.useState<string | null>(null);
   const handovers = entries.filter((e) => e.kind === "HANDOVER");
   const rows = handovers.map((e) => ({ id: e.id, date: IST.format(new Date(e.at)).split(",")[0], kind: e.phase === "RETURN" ? "Return" : "Pickup", condition: (e.condition ?? "OK") as "OK" | "DAMAGED", who: e.renterName ?? "Renter", thumb: e.photos[0]?.url ?? null }));
@@ -24,6 +26,7 @@ export function PassportView({ item, entries }: { item: { id: string; name: stri
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: duration.base, ease: ease.standard }}>
       <Link href="/passports" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-ink-2 hover:text-ink"><ArrowLeft size={16} strokeWidth={1.5} aria-hidden />Passports</Link>
+      <div className="mb-4"><GearImage item={item} image={image} width={280} framed priority /></div>
       <h1 className="text-2xl md:text-3xl">{item.name}</h1>
       <p className="mt-1 font-mono text-sm text-ink-2">{item.serial}</p>
 

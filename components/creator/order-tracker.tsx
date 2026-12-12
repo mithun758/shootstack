@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
  * Seven nodes on one hairline. Done is a filled ink dot, the current step is an accent dot with its label in accent,
  * what is still to come is hollow. Each node carries the time it was reached.
  */
-export function OrderTracker({ status, houseName, returnAt, events, rentalPaise, deposit }: {
+export function OrderTracker({ status, houseName, returnAt, events, rentalPaise, deposit, substep }: {
+  /** A sub-step under Funded while the warehouse works: "PACKING · 2 / 5", then "READY". */
+  substep?: string | null;
   status: string; houseName: string; returnAt: string | null; events: { step: number; at: string }[];
   rentalPaise: number; deposit: { heldPaise: number; status: string } | { expectedPaise: number } | null;
 }) {
@@ -49,6 +51,7 @@ export function OrderTracker({ status, houseName, returnAt, events, rentalPaise,
           );
         })}
       </ol>
+      {substep && <p className="mono mt-5 text-accent" data-substep aria-live="polite">FUNDED · {substep}</p>}
       {stopped && <p role="status" className="mono mt-6 text-accent">{status === "REJECTED" ? "Not approved" : "Cancelled"} · this request stopped at step {reached || 1}</p>}
       <p className="mt-6 max-w-[62ch] text-[17px]" role="status">{nextHint(status, { houseName, returnAt: returnAt ? new Date(returnAt) : null })}</p>
     </section>

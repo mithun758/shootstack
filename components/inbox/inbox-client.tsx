@@ -6,6 +6,7 @@ import { ArrowLeft, Inbox as InboxIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/data";
 import { Input, Textarea } from "@/components/ui/inputs";
+import { GearImage } from "@/components/ui/gear-image";
 import { Modal } from "@/components/ui/overlays";
 import { Odometer } from "@/components/ui/odometer";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -16,7 +17,7 @@ import { parseRupeesToPaise, CATEGORY_LABEL } from "@/lib/validation/item";
 import { cn } from "@/lib/utils";
 import { approveAction, rejectAction } from "@/app/(house)/inbox/actions";
 
-interface Line { id: string; itemId: string; name: string; serial: string; category: string; dayRatePaise: number; depositPaise: number; rentalPaise: number; availability: { available: true } | { available: false; message: string } }
+interface Line { id: string; itemId: string; name: string; serial: string; category: string; dayRatePaise: number; depositPaise: number; rentalPaise: number; availability: { available: true } | { available: false; message: string }; image: import("@/lib/gear-image").ResolvedImage | null }
 export interface InboxItem { id: string; code: string; creatorName: string; socialHandle: string; createdAt: string; pickupAt: string; returnAt: string; days: number; fundingMode: string | null; lines: Line[]; rentalPaise: number; depositPaise: number }
 
 const hasConflict = (r: InboxItem) => r.lines.some((l) => !l.availability.available);
@@ -125,7 +126,8 @@ function Detail({ r, busy, onApprove, onReject, onPartial }: { r: InboxItem; bus
       <ul className="divide-y divide-line rounded-card border border-line" aria-label="Items requested">
         {r.lines.map((l) => (
           <li key={l.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-            <div className="min-w-0"><p className="truncate font-medium">{l.name}</p><p className="text-xs text-ink-2"><span className="font-mono">{l.serial}</span> · {CATEGORY_LABEL[l.category as keyof typeof CATEGORY_LABEL] ?? l.category}</p>
+            <GearImage item={l} image={l.image} width={64} className="hidden sm:flex" />
+            <div className="min-w-0 flex-1"><p className="truncate font-medium">{l.name}</p><p className="text-xs text-ink-2"><span className="font-mono">{l.serial}</span> · {CATEGORY_LABEL[l.category as keyof typeof CATEGORY_LABEL] ?? l.category}</p>
               {!l.availability.available && <p className="mt-1 text-xs text-coral">{l.availability.message}</p>}</div>
             <div className="flex items-center gap-4"><StatusPill status={l.availability.available ? "AVAILABLE" : "CONFLICT"} /><div className="text-right text-xs tnum"><p className="text-sm">{formatInr(l.rentalPaise)}</p><p className="text-ink-2">Deposit {formatInr(l.depositPaise)}</p></div></div>
           </li>

@@ -35,6 +35,8 @@ import { RentalPanel, type RentalDTO } from "./rental-panel";
 import { OrderTracker } from "./order-tracker";
 import { ReadingView } from "./reading-view";
 import { RequirementRows } from "./requirement-rows";
+import { WarehousePanel } from "./warehouse-panel";
+import type { WarehouseView } from "@/lib/db/warehouse-view";
 import type { RequirementsView } from "@/lib/db/requirements-view";
 
 export interface LineClash { nextFree: string | null; alternatives: { id: string; name: string }[] }
@@ -44,6 +46,7 @@ export interface FlowBooking {
   pickupAt: string | null; returnAt: string | null; fundingMode: string | null; quotePaise: number | null; rejectionReason: string | null; lines: FlowLine[];
   funding?: FundingDTO;
   rental?: RentalDTO;
+  warehouse?: WarehouseView | null;
   tracker?: { events: { step: number; at: string }[]; rentalPaise: number; deposit: { heldPaise: number; status: string } | { expectedPaise: number } };
 }
 export interface FlowAddable { id: string; name: string; category: string; serial: string; dayRatePaise: number; depositPaise: number; image: ResolvedImage | null; components: string[] }
@@ -359,8 +362,9 @@ function Placed({ booking, typeLabel }: { booking: FlowBooking; typeLabel: strin
           <p className="display mt-3 text-[clamp(56px,13vw,200px)] leading-[0.85]" aria-label={`Order code ${booking.code}`}>{booking.code}</p>
         </div>
       )}
+      {booking.warehouse && <div className="mb-12"><WarehousePanel bookingId={booking.id} w={booking.warehouse} /></div>}
       <ImageStrip lines={lines} />
-      {booking.tracker && <OrderTracker status={booking.status} houseName={booking.houseName} returnAt={booking.returnAt} {...booking.tracker} />}
+      {booking.tracker && <OrderTracker status={booking.status} houseName={booking.houseName} returnAt={booking.returnAt} {...booking.tracker} substep={booking.warehouse?.packing ? `PACKING · ${booking.warehouse.packing.done} / ${booking.warehouse.packing.total}` : booking.warehouse?.ready ? (booking.warehouse.ready.slot ? "READY · SLOT CHOSEN" : "READY · CHOOSE A PICKUP SLOT") : null} />}
       <div className="mt-14 grid gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="min-w-0 space-y-10" aria-live="polite">
           {rejected && booking.rejectionReason && <div className="border-y border-line py-4"><p className="mono text-fg-muted">Their note</p><p className="mt-1 text-[17px]">{booking.rejectionReason}</p></div>}
